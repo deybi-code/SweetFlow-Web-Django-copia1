@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ titulo }} — SweetFlow{% endblock %}
+{% block content %}
+<section class="sf-card sf-error-page" role="alert">
+    <span class="material-symbols-rounded sf-error-page__icon" aria-hidden="true">cake</span>
+    <h1>{{ titulo }}</h1>
+    <p class="sf-card__subtitle">{{ mensaje }}</p>
+    <a class="sf-btn" href="{{ url_inicio }}">Volver al inicio</a>
+</section>
+{% endblock %}

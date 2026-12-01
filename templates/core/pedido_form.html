@@ -1,0 +1,393 @@
+{% extends "base.html" %}
+{% block title %}Nuevo pedido — SweetFlow{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sf-productos {
+        border: 1px solid var(--sf-border);
+        border-radius: 10px;
+        padding: 18px;
+        margin: 24px 0;
+        background: #FFFCF9;
+    }
+    .sf-productos__heading, .sf-product-row__header, .sf-product-row__prices {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+    .sf-productos__heading h2 { margin: 0; color: var(--sf-secondary); font-size: 1.1rem; }
+    .sf-product-row {
+        border: 1px solid var(--sf-border);
+        border-radius: 8px;
+        padding: 16px;
+        margin-top: 14px;
+        background: var(--sf-white);
+    }
+    .sf-product-row__header h3 { margin: 0; font-size: 0.95rem; color: var(--sf-secondary); }
+    .sf-product-row__fields {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 0 14px;
+    }
+    .sf-product-row .sf-form-group { margin: 14px 0 0; }
+    .sf-product-row input, .sf-product-row select, .sf-product-row textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 9px 10px;
+        border: 1.5px solid var(--sf-border);
+        border-radius: 8px;
+        font: inherit;
+        background: var(--sf-cream);
+    }
+    .sf-product-row textarea { min-height: 66px; resize: vertical; }
+    .sf-productos__total { text-align: right; font-weight: 700; color: var(--sf-primary-dark); margin: 18px 0 0; }
+    .sf-btn--sec {
+        background: var(--sf-white);
+        color: var(--sf-primary-dark);
+        border: 1.5px solid var(--sf-primary);
+        padding: 8px 14px;
+        font: inherit;
+        font-weight: 600;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+    .sf-btn--remove { border-color: var(--sf-border); color: var(--sf-text-muted); }
+    @media (max-width: 560px) {
+        .sf-product-row__header, .sf-product-row__prices { align-items: stretch; flex-direction: column; }
+        .sf-product-row__fields { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sf-card">
+    <h1>Registrar nuevo pedido</h1>
+    <p class="sf-card__subtitle">Completa los datos del pedido tal como te los indica el cliente.</p>
+
+    <form method="post" enctype="multipart/form-data" novalidate id="sf-form-pedido">
+        {% csrf_token %}
+
+        {% for field in form %}
+            {% if field.name != "productos_json" %}
+                <div class="sf-form-group {% if field.errors %}has-error{% endif %}">
+                    <label for="{{ field.id_for_label }}">
+                        {{ field.label }}
+                        {% if field.field.required %}<span class="sf-required">*</span>{% endif %}
+                    </label>
+
+                    {{ field }}
+
+                    {% if field.help_text %}
+                        <div class="sf-help-text">{{ field.help_text }}</div>
+                    {% endif %}
+
+                    {% if field.errors %}
+                        <ul class="sf-error-list">
+                            {% for error in field.errors %}
+                                <li>{{ error }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                </div>
+            {% endif %}
+        {% endfor %}
+
+        <section class="sf-productos" aria-labelledby="sf-productos-titulo">
+            <div class="sf-productos__heading">
+                <div>
+                    <h2 id="sf-productos-titulo">Productos del pedido</h2>
+                    <div class="sf-help-text">Agrega cada torta, bocadito u otro producto con su cantidad y precio.</div>
+                    <div class="sf-help-text" id="sf-catalogo-estado" role="status"></div>
+                </div>
+                <button type="button" class="sf-btn--sec" id="sf-agregar-producto">+ Agregar producto</button>
+            </div>
+            <div id="sf-lista-productos"></div>
+            <p class="sf-productos__total">Total del pedido: <span id="sf-total-productos">S/ 0.00</span></p>
+            {{ form.productos_json }}
+            {% if form.productos_json.errors %}
+                <ul class="sf-error-list" role="alert">
+                    {% for error in form.productos_json.errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+
+        <button type="submit" class="sf-btn">Registrar pedido</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        var lista = document.getElementById("sf-lista-productos");
+        var hiddenProducts = document.getElementById("id_productos_json");
+        var totalDisplay = document.getElementById("sf-total-productos");
+        var addButton = document.getElementById("sf-agregar-producto");
+        var form = document.getElementById("sf-form-pedido");
+        var fechaEntrega = document.getElementById("id_fecha_entrega");
+        var catalogProducts = [];
+        if (fechaEntrega) {
+            var hoy = new Date();
+            var offset = -5 * 60;
+            var peruTime = new Date(hoy.getTime() + offset * 60000);
+            var yyyy = peruTime.getFullYear();
+            var mm = String(peruTime.getMonth() + 1).padStart(2, "0");
+            var dd = String(peruTime.getDate()).padStart(2, "0");
+            fechaEntrega.min = yyyy + "-" + mm + "-" + dd;
+        }
+        var categories = [
+            ["torta", "Torta"],
+            ["dulce_tematico", "Dulce temático"],
+            ["bocadito", "Bocadito"]
+        ];
+        var initialProducts = [];
+        try {
+            var parsedProducts = JSON.parse(hiddenProducts.value || "[]");
+            if (Array.isArray(parsedProducts)) {
+                initialProducts = parsedProducts;
+            }
+        } catch (error) {
+            initialProducts = [];
+        }
+
+        function makeField(labelText, control, className) {
+            var wrapper = document.createElement("div");
+            wrapper.className = "sf-form-group " + (className || "");
+            var label = document.createElement("label");
+            label.textContent = labelText;
+            wrapper.appendChild(label);
+            wrapper.appendChild(control);
+            return wrapper;
+        }
+
+        function updateProducts() {
+            var products = [];
+            var total = 0;
+            lista.querySelectorAll(".sf-product-row").forEach(function (row) {
+                var price = Number(row.querySelector("[data-field='precio']").value);
+                var quantity = Number(row.querySelector("[data-field='cantidad']").value);
+                var extras = Number(row.querySelector("[data-field='extras']").value || 0);
+                var idProducto = row.querySelector("[data-field='catalogo']").value;
+                var product = {
+                    nombre: row.querySelector("[data-field='nombre']").value.trim(),
+                    tipoProducto: row.querySelector("[data-field='tipo']").value,
+                    descripcion: row.querySelector("[data-field='descripcion']").value.trim(),
+                    cantidad: quantity,
+                    precioUnitario: price,
+                    costoExtras: extras
+                };
+                if (idProducto) {
+                    product.idProducto = Number(idProducto);
+                }
+                products.push(product);
+                var subtotal = (price * quantity) + extras;
+                total += Number.isFinite(subtotal) ? subtotal : 0;
+                row.querySelector("[data-field='subtotal']").textContent =
+                    "Subtotal: S/ " + (Number.isFinite(subtotal) ? subtotal : 0).toFixed(2);
+            });
+            hiddenProducts.value = JSON.stringify(products);
+            totalDisplay.textContent = "S/ " + total.toFixed(2);
+            addButton.disabled = products.length >= 50;
+        }
+
+        function addProduct(initial) {
+            var rows = lista.querySelectorAll(".sf-product-row");
+            if (rows.length >= 50) {
+                return;
+            }
+            var row = document.createElement("article");
+            row.className = "sf-product-row";
+            var header = document.createElement("div");
+            header.className = "sf-product-row__header";
+            var heading = document.createElement("h3");
+            heading.textContent = "Producto " + (rows.length + 1);
+            var removeButton = document.createElement("button");
+            removeButton.type = "button";
+            removeButton.className = "sf-btn--sec sf-btn--remove";
+            removeButton.textContent = "Quitar";
+            removeButton.addEventListener("click", function () {
+                row.remove();
+                renumberProducts();
+                updateProducts();
+            });
+            header.appendChild(heading);
+            header.appendChild(removeButton);
+            row.appendChild(header);
+
+            var fields = document.createElement("div");
+            fields.className = "sf-product-row__fields";
+
+            var catalog = document.createElement("select");
+            catalog.dataset.field = "catalogo";
+            if (initial && initial.idProducto) {
+                catalog.dataset.productId = initial.idProducto;
+            }
+            var manualOption = document.createElement("option");
+            manualOption.value = "";
+            manualOption.textContent = "Producto manual (sin catálogo)";
+            catalog.appendChild(manualOption);
+            catalogProducts.forEach(function (product) {
+                var option = document.createElement("option");
+                option.value = product.idProducto;
+                option.textContent = product.nombre + " — S/ " + Number(product.precioBase).toFixed(2);
+                catalog.appendChild(option);
+            });
+
+            var name = document.createElement("input");
+            name.type = "text";
+            name.maxLength = 120;
+            name.required = true;
+            name.placeholder = "Ej. Torta de chocolate";
+            name.dataset.field = "nombre";
+            name.value = initial ? (initial.nombre || "") : "";
+
+            var category = document.createElement("select");
+            category.required = true;
+            category.dataset.field = "tipo";
+            category.value = initial ? (initial.tipoProducto || "") : "";
+            var emptyCategory = document.createElement("option");
+            emptyCategory.value = "";
+            emptyCategory.textContent = "Selecciona un tipo";
+            category.appendChild(emptyCategory);
+            categories.forEach(function (item) {
+                var option = document.createElement("option");
+                option.value = item[0];
+                option.textContent = item[1];
+                category.appendChild(option);
+            });
+
+            var quantity = document.createElement("input");
+            quantity.type = "number";
+            quantity.min = "1";
+            quantity.max = "999";
+            quantity.step = "1";
+            quantity.value = "1";
+            if (initial && initial.cantidad) {
+                quantity.value = initial.cantidad;
+            }
+            quantity.required = true;
+            quantity.dataset.field = "cantidad";
+
+            var price = document.createElement("input");
+            price.type = "number";
+            price.min = "0.01";
+            price.max = "999999.99";
+            price.step = "0.01";
+            price.required = true;
+            price.placeholder = "Ej. 25.00";
+            price.dataset.field = "precio";
+            if (initial && initial.precioUnitario != null) {
+                price.value = initial.precioUnitario;
+            }
+
+            var extras = document.createElement("input");
+            extras.type = "number";
+            extras.min = "0";
+            extras.max = "999999.99";
+            extras.step = "0.01";
+            extras.value = (initial && initial.costoExtras != null) ? initial.costoExtras : "0";
+            extras.placeholder = "Ej. 12.00";
+            extras.dataset.field = "extras";
+
+            var description = document.createElement("textarea");
+            description.maxLength = 1000;
+            description.placeholder = "Detalles o extras (opcional)";
+            description.dataset.field = "descripcion";
+            description.value = initial ? (initial.descripcion || "") : "";
+
+            var subtotal = document.createElement("span");
+            subtotal.dataset.field = "subtotal";
+            subtotal.textContent = "Subtotal: S/ 0.00";
+
+            fields.appendChild(makeField("Elegir del catálogo", catalog));
+            fields.appendChild(makeField("Nombre del producto *", name));
+            fields.appendChild(makeField("Tipo de producto *", category));
+            fields.appendChild(makeField("Cantidad *", quantity));
+            fields.appendChild(makeField("Precio por unidad (S/) *", price));
+            fields.appendChild(makeField("Costo de extras (S/)", extras));
+            fields.appendChild(makeField("Descripción / extras", description));
+            row.appendChild(fields);
+            var footer = document.createElement("div");
+            footer.className = "sf-product-row__prices";
+            footer.appendChild(document.createElement("span"));
+            footer.appendChild(subtotal);
+            row.appendChild(footer);
+            lista.appendChild(row);
+
+            catalog.addEventListener("change", function () {
+                var product = catalogProducts.find(function (item) {
+                    return String(item.idProducto) === catalog.value;
+                });
+                if (product) {
+                    name.value = product.nombre || "";
+                    category.value = product.categoria || "";
+                    price.value = Number(product.precioBase).toFixed(2);
+                    extras.value = "0";
+                    description.value = "";
+                } else {
+                    name.value = "";
+                    category.value = "";
+                    price.value = "";
+                    extras.value = "0";
+                    description.value = "";
+                }
+                updateProducts();
+            });
+            row.addEventListener("input", updateProducts);
+            row.addEventListener("change", updateProducts);
+            updateProducts();
+        }
+
+        function renumberProducts() {
+            lista.querySelectorAll(".sf-product-row__header h3").forEach(function (heading, index) {
+                heading.textContent = "Producto " + (index + 1);
+            });
+            if (!lista.querySelector(".sf-product-row")) {
+                if (initialProducts.length) {
+                    initialProducts.forEach(function (product) {
+                        addProduct(product);
+                    });
+                } else {
+                    addProduct();
+                }
+            }
+        }
+
+        addButton.addEventListener("click", addProduct);
+        form.addEventListener("submit", updateProducts);
+        addProduct();
+
+        fetch("{% url 'productos_activos_json' %}", {
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+        })
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error("No se pudo cargar el catálogo.");
+                }
+                return response.json();
+            })
+            .then(function (products) {
+                catalogProducts = products;
+                lista.querySelectorAll("[data-field='catalogo']").forEach(function (select) {
+                    catalogProducts.forEach(function (product) {
+                        var option = document.createElement("option");
+                        option.value = product.idProducto;
+                        option.textContent = product.nombre + " — S/ " + Number(product.precioBase).toFixed(2);
+                        select.appendChild(option);
+                    });
+                    if (select.dataset.productId) {
+                        select.value = select.dataset.productId;
+                    }
+                });
+                updateProducts();
+            })
+            .catch(function () {
+                document.getElementById("sf-catalogo-estado").textContent =
+                    "No se pudo cargar el catálogo. Puedes ingresar los productos manualmente.";
+            });
+    });
+</script>
+{% endblock %}

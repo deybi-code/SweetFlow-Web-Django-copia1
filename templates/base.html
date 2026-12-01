@@ -1,0 +1,82 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SweetFlow — Vizio's Catering & Pastelería Fina{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0,0&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/colors.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body data-page="{{ request.resolver_match.url_name|default:'' }}">
+    <nav class="sf-navbar" aria-label="Navegación principal">
+        <div class="sf-navbar__inner">
+            <a href="{% url 'pedido_form' %}" class="sf-navbar__brand" aria-label="SweetFlow — inicio">
+                <img src="{% static 'images/vizios-logo-centered.png' %}" alt="Vizio's Catering y Pastelería Fina" class="sf-navbar__logo" width="42" height="42">
+                <span class="sf-navbar__wordmark">SweetFlow<small>Vizio's · Pastelería fina</small></span>
+            </a>
+            <div class="sf-navbar__links">
+                <a href="{% url 'pedido_form' %}" class="sf-navbar__link{% if request.resolver_match.url_name == 'pedido_form' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'pedido_form' %} aria-current="page"{% endif %}>Nuevo pedido</a>
+                <a href="{% url 'calendario_pedidos' %}" class="sf-navbar__link{% if request.resolver_match.url_name == 'calendario_pedidos' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'calendario_pedidos' %} aria-current="page"{% endif %}>Calendario</a>
+                <a href="{% url 'catalogo_productos' %}" class="sf-navbar__link{% if request.resolver_match.url_name == 'catalogo_productos' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'catalogo_productos' %} aria-current="page"{% endif %}>Catálogo</a>
+                <a href="{% url 'reportes_dashboard' %}" class="sf-navbar__link{% if request.resolver_match.url_name == 'reportes_dashboard' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'reportes_dashboard' %} aria-current="page"{% endif %}>Reportes</a>
+                <a href="{% url 'arqueo_caja' %}" class="sf-navbar__link{% if request.resolver_match.url_name == 'arqueo_caja' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'arqueo_caja' %} aria-current="page"{% endif %}>Arqueo de caja</a>
+                {% if request.session.jwt_token %}
+                <a href="{% url 'logout' %}" class="sf-navbar__link">Cerrar sesión</a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <div class="sf-container {% block container_class %}{% endblock %}">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="sf-alert {% if 'success' in message.tags %}sf-alert--success{% else %}sf-alert--error{% endif %}" data-message>
+                    <span class="sf-alert__text">{{ message }}</span>
+                    <button type="button" class="sf-alert__close" aria-label="Cerrar aviso">
+                        <span class="material-symbols-rounded">close</span>
+                    </button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('[data-message]').forEach(function (alertEl) {
+                var closeBtn = alertEl.querySelector('.sf-alert__close');
+                var timer = window.setTimeout(function () {
+                    alertEl.classList.add('is-hiding');
+                    window.setTimeout(function () { alertEl.remove(); }, 280);
+                }, 3000);
+                if (closeBtn) {
+                    closeBtn.addEventListener('click', function () {
+                        window.clearTimeout(timer);
+                        alertEl.classList.add('is-hiding');
+                        window.setTimeout(function () { alertEl.remove(); }, 220);
+                    });
+                }
+            });
+
+            document.addEventListener('wheel', function (event) {
+                var activeElement = document.activeElement;
+                if (
+                    activeElement
+                    && activeElement.matches('input[type="number"]')
+                    && event.target === activeElement
+                ) {
+                    event.preventDefault();
+                }
+            }, { passive: false, capture: true             });
+
+        });
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

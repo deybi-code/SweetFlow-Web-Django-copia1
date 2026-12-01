@@ -1,0 +1,32 @@
+# Entornos virtuales
+venv/
+env/
+ENV/
+.venv/
+
+# Byte-compiled / archivos de caché de Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Base de datos SQLite local de Django (uso interno/desarrollo)
+*.sqlite3
+*.db
+
+# Archivos de medios subidos y estáticos recolectados
+static_root/
+media/
+
+# Archivos de entorno y credenciales
+.env
+.secrets
+
+# Configuración del IDE / Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Sistema operativo
+.DS_Store
+Thumbs.db

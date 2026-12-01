@@ -1,0 +1,1384 @@
+{% extends "base.html" %}
+{% block title %}Calendario de pedidos — SweetFlow{% endblock %}
+{% block container_class %}sf-container--wide{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sf-calendar-legend {
+        display: flex;
+        gap: 20px;
+        margin-bottom: 18px;
+        flex-wrap: wrap;
+    }
+    .sf-calendar-legend__item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.9rem;
+        color: var(--sf-text-muted);
+    }
+    .sf-calendar-legend__dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+    .sf-calendar-filters {
+        margin: 22px 0 18px;
+        padding: 18px;
+        background: var(--sf-cream);
+        border: 1px solid var(--sf-border);
+        border-radius: 12px;
+    }
+    .sf-calendar-filters__heading {
+        margin: 0 0 12px;
+        color: var(--sf-secondary);
+        font-size: 1rem;
+    }
+    .sf-calendar-filters__buttons {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .sf-calendar-filter {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        padding: 9px 13px;
+        background: var(--sf-white);
+        border: 1px solid var(--sf-border);
+        border-radius: 9px;
+        color: var(--sf-secondary);
+        font: inherit;
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .sf-calendar-filter:hover {
+        border-color: var(--sf-primary);
+        box-shadow: 0 2px 8px var(--sf-shadow);
+    }
+    .sf-calendar-filter.is-active {
+        background: var(--sf-primary-light);
+        border-color: var(--sf-primary);
+        color: var(--sf-primary-dark);
+    }
+    .sf-calendar-filter__count {
+        min-width: 22px;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: var(--sf-cream);
+        color: var(--sf-secondary);
+        text-align: center;
+        font-size: 0.76rem;
+    }
+    .sf-calendar-filter.is-active .sf-calendar-filter__count {
+        background: var(--sf-white);
+        color: var(--sf-primary-dark);
+    }
+    #calendario {
+        background-color: var(--sf-white);
+    }
+    #calendario .fc-toolbar {
+        gap: 8px;
+    }
+    #calendario .fc-toolbar-chunk {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    #calendario .fc-button-group {
+        display: inline-flex;
+        gap: 8px;
+    }
+    #calendario .fc-button-group > .fc-button {
+        margin: 0;
+        border-radius: 8px !important;
+    }
+    #calendario .fc-toolbar-title {
+        color: var(--sf-primary-dark);
+        font-family: var(--sf-font-base);
+    }
+    #calendario .fc-event {
+        height: auto !important;
+        min-height: 24px;
+        padding: 2px 4px;
+        white-space: normal !important;
+        cursor: pointer;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    #calendario .fc-event-title-container,
+    #calendario .fc-event-title {
+        min-width: 0;
+        overflow: visible;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+        word-break: normal;
+        line-height: 1.25;
+    }
+    #calendario .fc-daygrid-event {
+        align-items: flex-start;
+    }
+    #calendario .fc-event:hover,
+    #calendario .fc-event.sf-calendar-event-selected {
+        position: relative;
+        z-index: 3;
+        box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5px var(--sf-primary-dark), 0 6px 18px rgba(122, 92, 70, 0.2);
+        filter: saturate(1.15);
+    }
+    #calendario .fc-event.sf-calendar-event-selected .fc-event-title {
+        font-weight: 700;
+    }
+    #calendario .fc-button-primary {
+        background-color: var(--sf-primary) !important;
+        border-color: var(--sf-primary) !important;
+    }
+    #calendario .fc-button-primary:hover {
+        background-color: var(--sf-primary-dark) !important;
+        border-color: var(--sf-primary-dark) !important;
+    }
+    .sf-calendar-loading,
+    .sf-calendar-empty {
+        margin: 12px 0;
+        padding: 12px 16px;
+        border-radius: 10px;
+        background: var(--sf-cream);
+        color: var(--sf-text-muted);
+        text-align: center;
+    }
+
+    /* SCRUM-97 / SCRUM-98 - Modal de registro de pago */
+    .sf-modal-overlay {
+        position: fixed;
+        inset: 0;
+        background-color: rgba(43, 33, 24, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        padding: 16px;
+        overflow-y: auto;
+    }
+
+    .sf-modal {
+        position: relative;
+        background-color: var(--sf-white);
+        border-radius: 20px;
+        padding: 24px 28px;
+        width: 100%;
+        max-width: 1040px;
+        margin: auto;
+        overflow: visible;
+        box-shadow: 0 24px 64px rgba(43, 33, 24, 0.24);
+    }
+
+    .sf-modal__columns {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 20px;
+        align-items: start;
+    }
+
+    .sf-modal__column {
+        min-width: 0;
+    }
+
+    .sf-modal h2.sf-modal__title {
+        max-width: calc(100% - 48px);
+        margin: 0;
+        color: var(--sf-text);
+        font-family: "Playfair Display", Georgia, serif;
+        font-size: clamp(1.35rem, 2.5vw, 1.8rem);
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+    }
+
+    .sf-modal__close {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        display: grid;
+        width: 42px;
+        height: 42px;
+        place-items: center;
+        border: 1px solid var(--sf-border);
+        border-radius: 50%;
+        background: var(--sf-primary-light);
+        box-shadow: 0 3px 10px var(--sf-shadow);
+        color: var(--sf-primary-dark);
+        font-size: 1.8rem;
+        line-height: 1;
+        cursor: pointer;
+        transition: background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .sf-modal__close:hover {
+        transform: scale(1.04);
+        background: var(--sf-primary);
+        box-shadow: 0 5px 14px var(--sf-shadow);
+        color: var(--sf-white);
+    }
+
+    .sf-modal__cliente {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 0 16px;
+        padding: 5px 11px;
+        border: 1px solid var(--sf-order-state-color, var(--sf-border));
+        border-radius: 999px;
+        background: var(--sf-cream);
+        color: var(--sf-text);
+        font-size: 0.85rem;
+        font-weight: 700;
+    }
+
+    .sf-modal__cliente::before {
+        width: 9px;
+        height: 9px;
+        flex: 0 0 9px;
+        border-radius: 50%;
+        background: var(--sf-order-state-color, var(--sf-primary));
+        content: "";
+    }
+
+    .sf-modal__estado {
+        padding: 14px;
+        margin-bottom: 12px;
+        border: 1px solid var(--sf-border);
+        border-radius: 14px;
+        background: var(--sf-cream);
+    }
+
+    .sf-modal__fecha {
+        padding: 14px;
+        margin-bottom: 12px;
+        border: 1px solid var(--sf-border);
+        border-radius: 14px;
+        background: var(--sf-cream);
+    }
+
+    .sf-modal__fecha h3,
+    .sf-modal__estado h3 {
+        margin: 0 0 10px;
+        color: var(--sf-text);
+        font-size: 0.98rem;
+        font-weight: 700;
+    }
+
+    .sf-modal .sf-form-group {
+        margin-bottom: 10px;
+    }
+
+    .sf-modal__fecha-hint {
+        margin: 7px 0 10px;
+        color: var(--sf-secondary);
+        font-size: 0.88rem;
+        line-height: 1.4;
+    }
+
+    .sf-modal input:not([type="checkbox"]):not([type="radio"]),
+    .sf-modal select {
+        min-height: 44px;
+        border-radius: 11px;
+        font-size: 0.95rem;
+    }
+
+    .sf-modal input::placeholder {
+        color: var(--sf-text-muted);
+        opacity: 1;
+    }
+
+    .sf-modal__fecha input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 9px 12px;
+        border: 1px solid var(--sf-border);
+        background: var(--sf-white);
+        color: var(--sf-text);
+        font: inherit;
+    }
+
+    .sf-modal__fecha input:focus,
+    #sf-form-pago input:focus,
+    #sf-form-pago select:focus,
+    #sf-form-estado select:focus {
+        outline: none;
+        border-color: var(--sf-primary);
+        box-shadow: 0 0 0 3px var(--sf-primary-light);
+    }
+
+    .sf-modal__resumen-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+        gap: 14px;
+        margin: 0 0 14px;
+        padding: 14px 16px;
+        border: 1px solid var(--sf-border);
+        border-radius: 14px;
+        background: var(--sf-cream);
+        box-shadow: 0 3px 10px rgba(43, 33, 24, 0.04);
+    }
+
+    .sf-modal__resumen-grid div {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .sf-modal__resumen-grid span {
+        color: var(--sf-secondary);
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+
+    .sf-modal__resumen-grid strong {
+        color: var(--sf-text);
+        font-size: 0.94rem;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+
+    #sf-modal-saldo-pendiente {
+        color: var(--sf-primary-dark);
+        font-size: clamp(1.55rem, 3vw, 2rem);
+        font-weight: 800;
+        line-height: 1.05;
+    }
+
+    .sf-modal-productos {
+        margin: 0;
+        padding-left: 18px;
+        font-weight: 400;
+    }
+
+    .sf-modal-productos li + li {
+        margin-top: 2px;
+    }
+
+    #sf-btn-registrar-pago {
+        width: 100%;
+        min-height: 54px;
+        margin-top: 4px;
+        border-radius: 13px;
+        box-shadow: 0 7px 18px rgba(136, 68, 84, 0.23);
+        font-size: 1rem;
+    }
+
+    #sf-btn-guardar-fecha,
+    #sf-btn-guardar-estado {
+        min-height: 38px;
+        padding: 8px 14px;
+        border-radius: 10px;
+        box-shadow: none;
+        font-size: 0.84rem;
+    }
+
+    #sf-btn-guardar-fecha:hover:not(:disabled),
+    #sf-btn-guardar-estado:hover:not(:disabled) {
+        transform: none;
+        box-shadow: none;
+    }
+
+    .sf-modal__close:focus-visible {
+        outline: 3px solid var(--sf-primary);
+        outline-offset: 3px;
+    }
+
+    @media (max-width: 760px) {
+        .sf-modal {
+            max-width: 620px;
+            padding: 20px;
+        }
+
+        .sf-modal__columns {
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+
+        .sf-modal__fecha,
+        .sf-modal__estado {
+            padding: 12px;
+            margin-bottom: 10px;
+        }
+
+        .sf-modal__resumen-grid {
+            margin-bottom: 12px;
+        }
+    }
+
+    @media (max-width: 560px) {
+        .sf-modal-overlay {
+            align-items: flex-start;
+            padding: 10px;
+        }
+
+        .sf-modal {
+            padding: 12px;
+            border-radius: 16px;
+        }
+
+        .sf-modal__close {
+            top: 10px;
+            right: 10px;
+            width: 36px;
+            height: 36px;
+        }
+
+        .sf-modal h2.sf-modal__title {
+            max-width: calc(100% - 32px);
+            font-size: 1.15rem;
+            line-height: 1.15;
+        }
+
+        .sf-modal__cliente {
+            margin: 6px 0 9px;
+            padding: 4px 9px;
+            font-size: 0.82rem;
+        }
+
+        .sf-modal__fecha,
+        .sf-modal__estado {
+            padding: 8px;
+            margin-bottom: 7px;
+            border-radius: 12px;
+        }
+
+        .sf-modal__fecha h3,
+        .sf-modal__estado h3 {
+            margin-bottom: 7px;
+            font-size: 0.9rem;
+        }
+
+        .sf-modal__fecha .sf-form-group,
+        .sf-modal__estado .sf-form-group {
+            display: grid;
+            grid-template-columns: minmax(82px, 0.42fr) minmax(0, 1fr);
+            align-items: center;
+            gap: 7px;
+            margin-bottom: 6px;
+        }
+
+        .sf-modal__fecha .sf-form-group label,
+        .sf-modal__estado .sf-form-group label {
+            margin: 0;
+            font-size: 0.82rem;
+        }
+
+        .sf-modal__fecha input,
+        #sf-form-estado select {
+            min-height: 38px;
+            padding: 6px 8px;
+            font-size: 0.87rem;
+        }
+
+        .sf-modal__fecha-hint {
+            margin: 4px 0 7px;
+            font-size: 0.84rem;
+            line-height: 1.3;
+        }
+
+        .sf-modal__resumen-grid {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+            gap: 8px;
+            padding: 9px;
+            margin-bottom: 8px;
+        }
+
+        .sf-modal__resumen-grid span {
+            font-size: 0.7rem;
+        }
+
+        .sf-modal__resumen-grid strong {
+            font-size: 0.84rem;
+        }
+
+        #sf-modal-saldo-pendiente {
+            font-size: 1.35rem;
+        }
+
+        .sf-modal #sf-form-pago .sf-form-group {
+            margin-bottom: 7px;
+        }
+
+        .sf-modal #sf-form-pago label {
+            margin-bottom: 4px;
+            font-size: 0.82rem;
+        }
+
+        #sf-form-pago input,
+        #sf-form-pago select {
+            min-height: 38px;
+            padding: 6px 10px;
+            font-size: 0.88rem;
+        }
+
+        #sf-btn-guardar-fecha,
+        #sf-btn-guardar-estado {
+            min-height: 34px;
+            padding: 6px 11px;
+            font-size: 0.8rem;
+        }
+
+        #sf-btn-registrar-pago {
+            min-height: 46px;
+        }
+
+        .sf-calendar-filters { padding: 14px; }
+        .sf-calendar-filter { flex: 1 1 calc(50% - 10px); justify-content: space-between; }
+        #calendario .fc-toolbar-chunk { flex-wrap: wrap; }
+    }
+
+    #sf-form-pago select {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 9px 12px;
+        border: 1px solid var(--sf-border);
+        border-radius: 11px;
+        font-family: var(--sf-font-base);
+        font-size: 0.95rem;
+        color: var(--sf-text);
+        background-color: var(--sf-cream);
+    }
+
+    #sf-form-pago .sf-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    /* SCRUM-120 - Variante de botón para el recibo (secundaria, no rosa sólido) */
+    .sf-btn--outline {
+        width: 100%;
+        background-color: var(--sf-white) !important;
+        color: var(--sf-primary-dark) !important;
+        border: 1.5px solid var(--sf-primary) !important;
+        margin-bottom: 10px;
+    }
+    .sf-btn--outline:hover {
+        background-color: var(--sf-primary-light) !important;
+    }
+
+    /* SCRUM-98 - Comprobante visual de saldo */
+    .sf-comprobante {
+        text-align: center;
+    }
+
+    .sf-comprobante__check {
+        width: 56px;
+        height: 56px;
+        margin: 0 auto 16px auto;
+        border-radius: 50%;
+        background-color: var(--sf-success);
+        color: var(--sf-white);
+        font-size: 1.6rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .sf-comprobante__check.is-animated {
+        animation: sf-payment-confirm 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    @keyframes sf-payment-confirm {
+        0% { opacity: 0; transform: scale(0.35) rotate(-35deg); }
+        65% { opacity: 1; transform: scale(1.12) rotate(6deg); }
+        100% { transform: scale(1) rotate(0); }
+    }
+
+    .sf-comprobante p {
+        color: var(--sf-text-muted);
+        font-size: 0.92rem;
+    }
+
+    .sf-comprobante__saldo {
+        background-color: #E7F6EE;
+        border: 1px solid var(--sf-success);
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin: 18px 0 22px 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .sf-comprobante__saldo span {
+        color: var(--sf-text-muted);
+        font-size: 0.9rem;
+    }
+
+    .sf-comprobante__saldo strong {
+        color: var(--sf-success);
+        font-size: 1.3rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sf-card">
+    <h1>Calendario de pedidos</h1>
+    <p class="sf-card__subtitle">Organiza los pedidos por fecha y filtra rápidamente por su estado.</p>
+
+    <div class="sf-calendar-legend">
+        <span class="sf-calendar-legend__item">
+            <span class="sf-calendar-legend__dot" style="background-color: #E8637A;"></span> Pendiente
+        </span>
+        <span class="sf-calendar-legend__item">
+            <span class="sf-calendar-legend__dot" style="background-color: #E8A33D;"></span> En preparación
+        </span>
+        <span class="sf-calendar-legend__item">
+            <span class="sf-calendar-legend__dot" style="background-color: #4CAF7D;"></span> Listo para entrega
+        </span>
+        <span class="sf-calendar-legend__item">
+            <span class="sf-calendar-legend__dot" style="background-color: #7A6F65;"></span> Entregado
+        </span>
+    </div>
+    <p class="sf-card__subtitle">El color del pedido indica su estado; al seleccionarlo puedes consultar si tiene pago pendiente.</p>
+
+    <section class="sf-calendar-filters" aria-label="Filtros de pedidos">
+        <h2 class="sf-calendar-filters__heading">Filtrar pedidos</h2>
+        <div class="sf-calendar-filters__buttons" role="group" aria-label="Estado del pedido">
+            <button type="button" class="sf-calendar-filter is-active" data-filtro="todos" aria-pressed="true">
+                Todos <span class="sf-calendar-filter__count" id="sf-filtro-count-todos">0</span>
+            </button>
+            <button type="button" class="sf-calendar-filter" data-filtro="pagados" aria-pressed="false">
+                Pendientes de pago <span class="sf-calendar-filter__count" id="sf-filtro-count-pagados">0</span>
+            </button>
+            <button type="button" class="sf-calendar-filter" data-filtro="preparacion" aria-pressed="false">
+                En preparación <span class="sf-calendar-filter__count" id="sf-filtro-count-preparacion">0</span>
+            </button>
+            <button type="button" class="sf-calendar-filter" data-filtro="listos" aria-pressed="false">
+                Listos <span class="sf-calendar-filter__count" id="sf-filtro-count-listos">0</span>
+            </button>
+        </div>
+    </section>
+
+    <div id="sf-calendar-error" class="sf-alert sf-alert--error" style="display:none;"></div>
+    <p id="sf-calendar-loading" class="sf-calendar-loading" role="status" aria-live="polite">Cargando pedidos…</p>
+    <p id="sf-calendar-empty" class="sf-calendar-empty" style="display:none;"><span class="material-symbols-rounded" aria-hidden="true">event_busy</span> No hay pedidos para mostrar en este periodo o con este filtro.</p>
+
+    <div id="calendario" aria-label="Calendario de pedidos"></div>
+</div>
+
+<!-- SCRUM-97 - Modal para registrar método de pago y monto cobrado -->
+<div id="sf-modal-pago" class="sf-modal-overlay" style="display:none;">
+    <div class="sf-modal">
+        <button type="button" class="sf-modal__close" id="sf-modal-cerrar" aria-label="Cerrar">&times;</button>
+
+        <div id="sf-modal-resumen">
+            <h2 class="sf-modal__title">Pedido</h2>
+            <p class="sf-modal__cliente" id="sf-modal-cliente"></p>
+
+            <div class="sf-modal__columns">
+                <section class="sf-modal__column" aria-label="Reprogramación y estado del pedido">
+                    <form id="sf-form-fecha" class="sf-modal__fecha">
+                        {% csrf_token %}
+                        <h3>Reprogramar fecha de entrega</h3>
+                        <div class="sf-form-group">
+                            <label for="sf-fecha-entrega">Nueva fecha</label>
+                            <input type="date" id="sf-fecha-entrega" name="fecha_entrega" required>
+                        </div>
+                        <p class="sf-modal__fecha-hint" id="sf-fecha-entrega-hint">
+                            Puedes mover la fecha hasta 2 días antes o después de la fecha original.
+                        </p>
+                        <div id="sf-fecha-error" class="sf-alert sf-alert--error" style="display:none;"></div>
+                        <div id="sf-fecha-exito" class="sf-alert sf-alert--success" style="display:none;"></div>
+                        <button type="submit" class="sf-btn sf-btn--sec" id="sf-btn-guardar-fecha">Guardar fecha</button>
+                    </form>
+
+                    <form id="sf-form-estado" class="sf-modal__estado">
+                        {% csrf_token %}
+                        <h3>Cambiar estado del pedido</h3>
+                        <div class="sf-form-group">
+                            <label for="sf-estado-pedido">Nuevo estado</label>
+                            <select id="sf-estado-pedido" name="estado">
+                                <option value="">Selecciona un estado</option>
+                                <option value="REGISTRADO">Pendiente</option>
+                                <option value="EN_PREPARACION">En Preparación</option>
+                                <option value="LISTO">Listo para Entrega</option>
+                                <option value="ENTREGADO">Entregado</option>
+                            </select>
+                        </div>
+                        <div id="sf-estado-error" class="sf-alert sf-alert--error" style="display:none;"></div>
+                        <div id="sf-estado-exito" class="sf-alert sf-alert--success" style="display:none;"></div>
+                        <button type="submit" class="sf-btn sf-btn--sec" id="sf-btn-guardar-estado">Guardar estado</button>
+                    </form>
+                </section>
+
+                <section class="sf-modal__column" aria-label="Registro de pago">
+                    <div class="sf-modal__resumen-grid">
+                        <div>
+                            <span>Producto</span>
+                            <strong id="sf-modal-producto">—</strong>
+                        </div>
+                        <div>
+                            <span>Saldo pendiente</span>
+                            <strong id="sf-modal-saldo-pendiente">—</strong>
+                        </div>
+                    </div>
+
+                    <!-- SCRUM-120 - Solo visible si el pedido ya está liquidado -->
+                    <button type="button" class="sf-btn sf-btn--outline" id="sf-btn-recibo-resumen" style="display:none;">
+                        <span class="material-symbols-rounded" aria-hidden="true">description</span> Descargar / Imprimir Recibo
+                    </button>
+
+                    <form id="sf-form-pago" novalidate>
+                        {% csrf_token %}
+                        <div class="sf-form-group" id="sf-group-metodo">
+                            <label for="sf-metodo-pago">Método de pago <span class="sf-required">*</span></label>
+                            <select id="sf-metodo-pago" name="metodo_pago">
+                                <option value="">Selecciona un método de pago</option>
+                                <option value="YAPE">Yape</option>
+                                <option value="PLIN">Plin</option>
+                                <option value="EFECTIVO">Efectivo</option>
+                                <option value="TRANSFERENCIA">Transferencia</option>
+                            </select>
+                            <ul class="sf-error-list" id="sf-error-metodo"></ul>
+                        </div>
+
+                        <div class="sf-form-group" id="sf-group-monto">
+                            <label for="sf-monto-cobrado">Monto cobrado (S/) <span class="sf-required">*</span></label>
+                            <input type="number" id="sf-monto-cobrado" min="0.01" step="0.01" placeholder="Ej. 120.00">
+                            <ul class="sf-error-list" id="sf-error-monto"></ul>
+                        </div>
+
+                        <div id="sf-modal-error-general" class="sf-alert sf-alert--error" style="display:none;"></div>
+
+                        <button type="submit" class="sf-btn" id="sf-btn-registrar-pago">Registrar pago</button>
+                    </form>
+                </section>
+            </div>
+        </div>
+
+        <!-- SCRUM-98 - Comprobante visual de saldo tras la liquidación exitosa -->
+        <div id="sf-modal-comprobante" style="display:none;">
+            <div class="sf-comprobante">
+                <div class="sf-comprobante__check"><span class="material-symbols-rounded" aria-hidden="true">check</span></div>
+                <h2>Pago registrado</h2>
+                <p><strong id="sf-comprobante-cliente"></strong></p>
+                <p id="sf-comprobante-mensaje" role="status" aria-live="polite"></p>
+                <div class="sf-comprobante__saldo">
+                    <span>Saldo pendiente</span>
+                    <strong id="sf-comprobante-saldo">S/ 0.00</strong>
+                </div>
+                <!-- SCRUM-120 - Botón para descargar/imprimir el recibo recién generado -->
+                <button type="button" class="sf-btn sf-btn--outline" id="sf-btn-recibo-comprobante">
+                    <span class="material-symbols-rounded" aria-hidden="true">description</span> Descargar / Imprimir Recibo
+                </button>
+                <button type="button" class="sf-btn" id="sf-btn-cerrar-comprobante">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.19/index.global.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    var calendarEl = document.getElementById("calendario");
+    var errorBox = document.getElementById("sf-calendar-error");
+    var loadingBox = document.getElementById("sf-calendar-loading");
+    var emptyBox = document.getElementById("sf-calendar-empty");
+    var filtroActivo = "todos";
+
+    function estadoFiltro(evento) {
+        var props = evento.extendedProps || {};
+        var estado = props.estadoClave || "";
+        return String(estado).toUpperCase().replace(/[\s-]+/g, "_");
+    }
+
+    function pedidoPagado(evento) {
+        var props = evento.extendedProps || {};
+        return props.pagado === true
+            || ["PAGADO", "PAGADA", "LIQUIDADO", "LIQUIDADA"].indexOf(estadoFiltro(evento)) !== -1;
+    }
+
+    function coincideFiltro(evento, filtro) {
+        var estado = estadoFiltro(evento);
+        if (filtro === "pagados") {
+            return !pedidoPagado(evento);
+        }
+        if (filtro === "preparacion") {
+            return estado === "EN_PREPARACION";
+        }
+        if (filtro === "listos") {
+            return estado === "LISTO" || estado === "ENTREGADO" || estado === "ENTREGADA";
+        }
+        return true;
+    }
+
+    function actualizarContadores(eventos) {
+        var contadores = {
+            todos: eventos.length,
+            pagados: eventos.filter(function (evento) {
+                return !pedidoPagado(evento);
+            }).length,
+            preparacion: eventos.filter(function (evento) {
+                return coincideFiltro(evento, "preparacion");
+            }).length,
+            listos: eventos.filter(function (evento) {
+                return coincideFiltro(evento, "listos");
+            }).length,
+        };
+        Object.keys(contadores).forEach(function (filtro) {
+            document.getElementById("sf-filtro-count-" + filtro).textContent = contadores[filtro];
+        });
+    }
+
+    function actualizarBotonesFiltro() {
+        document.querySelectorAll(".sf-calendar-filter").forEach(function (button) {
+            var activo = button.dataset.filtro === filtroActivo;
+            button.classList.toggle("is-active", activo);
+            button.setAttribute("aria-pressed", activo ? "true" : "false");
+        });
+    }
+
+    var calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: "dayGridMonth",
+        locale: "es",
+        height: "auto",
+        buttonText: {
+            today: "Hoy",
+            month: "Mes",
+            week: "Semana",
+            list: "Lista",
+        },
+        headerToolbar: {
+            left: "prev,next today",
+            center: "title",
+            right: "dayGridMonth,timeGridWeek,listWeek",
+        },
+        // SCRUM-93 - Consume la API REST vía el endpoint de Django
+        // (que a su vez envía el token JWT del usuario autenticado).
+        events: function (info, successCallback, failureCallback) {
+            // SCRUM-99 (fix conexión, parte 2) - El backend real exige un
+            // rango de fechas (/pedidos/agenda). Se manda el rango visible
+            // que FullCalendar ya trae en "info".
+            var params = new URLSearchParams({
+                desde: info.startStr.slice(0, 10),
+                hasta: info.endStr.slice(0, 10),
+            });
+            fetch("{% url 'eventos_pedidos_json' %}?" + params.toString(), {
+                headers: { "X-Requested-With": "XMLHttpRequest" },
+            })
+                .then(function (response) {
+                    return response.text().then(function (texto) {
+                        var data;
+                        try {
+                            data = JSON.parse(texto);
+                        } catch (error) {
+                            throw new Error("No pudimos cargar los pedidos. Actualiza la página e inténtalo nuevamente.");
+                        }
+                        if (!response.ok) {
+                            throw new Error(data.error || "No se pudieron cargar los pedidos.");
+                        }
+                        if (!Array.isArray(data)) {
+                            throw new Error("La respuesta del servidor no contiene una lista de pedidos.");
+                        }
+                        return data;
+                    });
+                })
+                .then(function (eventos) {
+                    errorBox.style.display = "none";
+                    errorBox.textContent = "";
+                    actualizarContadores(eventos);
+                    var eventosVisibles = eventos.filter(function (evento) {
+                        return coincideFiltro(evento, filtroActivo);
+                    });
+                    emptyBox.style.display = eventosVisibles.length ? "none" : "block";
+                    successCallback(eventosVisibles);
+                })
+                .catch(function (error) {
+                    errorBox.textContent = error.message;
+                    errorBox.style.display = "block";
+                    emptyBox.style.display = "none";
+                    failureCallback(error);
+                });
+        },
+        loading: function (estaCargando) {
+            loadingBox.style.display = estaCargando ? "block" : "none";
+            if (estaCargando) {
+                emptyBox.style.display = "none";
+            }
+        },
+        eventDidMount: function (info) {
+            var props = info.event.extendedProps || {};
+            var estado = props.estado || "Sin estado";
+            var pago = props.pagado ? "Pagado" : "Pago pendiente";
+            info.el.title = (props.nombreCliente || info.event.title) + " — " + estado + " — " + pago;
+        },
+        // SCRUM-97 - Al hacer clic en un pedido se abre el modal de registro de pago.
+        eventClick: function (info) {
+            calendarEl.querySelectorAll(".sf-calendar-event-selected").forEach(function (evento) {
+                evento.classList.remove("sf-calendar-event-selected");
+            });
+            info.el.classList.add("sf-calendar-event-selected");
+            abrirModalPago(info.event);
+        },
+    });
+
+    calendar.render();
+    document.querySelectorAll(".sf-calendar-filter").forEach(function (button) {
+        button.addEventListener("click", function () {
+            filtroActivo = button.dataset.filtro;
+            actualizarBotonesFiltro();
+            calendar.refetchEvents();
+        });
+    });
+
+    // ---------------------------------------------------------------
+    // SCRUM-97 / SCRUM-98 - Modal de registro de pago y comprobante
+    // ---------------------------------------------------------------
+    var modalOverlay = document.getElementById("sf-modal-pago");
+    var vistaResumen = document.getElementById("sf-modal-resumen");
+    var vistaComprobante = document.getElementById("sf-modal-comprobante");
+    var formPago = document.getElementById("sf-form-pago");
+    var formFecha = document.getElementById("sf-form-fecha");
+    var formEstado = document.getElementById("sf-form-estado");
+    var inputFechaEntrega = document.getElementById("sf-fecha-entrega");
+    var btnGuardarFecha = document.getElementById("sf-btn-guardar-fecha");
+    var errorFecha = document.getElementById("sf-fecha-error");
+    var exitoFecha = document.getElementById("sf-fecha-exito");
+    var selectEstado = document.getElementById("sf-estado-pedido");
+    var btnGuardarEstado = document.getElementById("sf-btn-guardar-estado");
+    var errorEstado = document.getElementById("sf-estado-error");
+    var exitoEstado = document.getElementById("sf-estado-exito");
+    var btnRegistrarPago = document.getElementById("sf-btn-registrar-pago");
+    var selectMetodo = document.getElementById("sf-metodo-pago");
+    var inputMonto = document.getElementById("sf-monto-cobrado");
+    var errorMetodo = document.getElementById("sf-error-metodo");
+    var errorMonto = document.getElementById("sf-error-monto");
+    var errorGeneral = document.getElementById("sf-modal-error-general");
+
+    // URL con marcador de posición: se reemplaza por el id real del pedido.
+    var registrarPagoUrlBase = "{% url 'registrar_pago' pedido_id='__ID__' %}";
+    var reprogramarPedidoUrlBase = "{% url 'reprogramar_pedido' pedido_id='__ID__' %}";
+    var actualizarEstadoUrlBase = "{% url 'actualizar_estado_pedido' pedido_id='__ID__' %}";
+    var reciboUrlBase = "{% url 'recibo_pedido_pdf' pedido_id='__ID__' %}";
+    var pedidoActualId = null;
+    // SCRUM-120 - Datos del pedido actualmente abierto en el modal, para
+    // poder armar el recibo sin tener que volver a llamar a la API.
+    var pedidoActualDatos = {};
+
+    function formatearMonto(valor) {
+        if (valor === null || valor === undefined || valor === "") {
+            return "—";
+        }
+        var numero = Number(valor);
+        if (isNaN(numero)) {
+            return "—";
+        }
+        return "S/ " + numero.toFixed(2);
+    }
+
+    function moverFecha(fechaIso, dias) {
+        var partes = String(fechaIso || "").slice(0, 10).split("-").map(Number);
+        if (partes.length !== 3 || partes.some(function (parte) { return !parte; })) {
+            return "";
+        }
+        var fecha = new Date(Date.UTC(partes[0], partes[1] - 1, partes[2]));
+        fecha.setUTCDate(fecha.getUTCDate() + dias);
+        return fecha.toISOString().slice(0, 10);
+    }
+
+    // Abre el recibo con los datos completos del evento, sin limitar la
+    // cantidad de productos por el tamaño de una URL.
+    function abrirRecibo() {
+        if (!pedidoActualId) {
+            return;
+        }
+        var form = document.createElement("form");
+        form.method = "POST";
+        form.target = "_blank";
+        form.action = reciboUrlBase.replace("__ID__", encodeURIComponent(pedidoActualId));
+        form.hidden = true;
+
+        var campos = {
+            csrfmiddlewaretoken: obtenerCsrfToken(),
+            cliente: pedidoActualDatos.nombreCliente || "",
+            telefono: pedidoActualDatos.telefono || "",
+            producto: pedidoActualDatos.tipoProducto || "",
+            estado: pedidoActualDatos.estado || "",
+            fecha: pedidoActualDatos.fechaEntrega || "",
+            franja: pedidoActualDatos.franjaHoraria || "",
+            metodo: pedidoActualDatos.metodoPago || "",
+            montoTotal: pedidoActualDatos.montoTotal != null ? pedidoActualDatos.montoTotal : "",
+            montoAdelanto: pedidoActualDatos.montoAdelanto != null ? pedidoActualDatos.montoAdelanto : "",
+            montoPagado: pedidoActualDatos.montoPagado != null ? pedidoActualDatos.montoPagado : "",
+            saldoPendiente: pedidoActualDatos.saldoPendiente != null ? pedidoActualDatos.saldoPendiente : "",
+            productos: JSON.stringify(pedidoActualDatos.productos || []),
+        };
+        Object.keys(campos).forEach(function (nombre) {
+            var input = document.createElement("input");
+            input.type = "hidden";
+            input.name = nombre;
+            input.value = campos[nombre];
+            form.appendChild(input);
+        });
+        document.body.appendChild(form);
+        form.submit();
+        form.remove();
+    }
+
+    document.getElementById("sf-btn-recibo-comprobante").addEventListener("click", abrirRecibo);
+    document.getElementById("sf-btn-recibo-resumen").addEventListener("click", abrirRecibo);
+
+    function limpiarErrores() {
+        errorMetodo.innerHTML = "";
+        errorMonto.innerHTML = "";
+        errorGeneral.style.display = "none";
+        errorGeneral.textContent = "";
+        document.getElementById("sf-group-metodo").classList.remove("has-error");
+        document.getElementById("sf-group-monto").classList.remove("has-error");
+    }
+
+    function abrirModalPago(evento) {
+        pedidoActualId = evento.id;
+        var props = evento.extendedProps || {};
+        var fechaOriginal = String(props.fechaEntregaOriginal || evento.startStr || "").slice(0, 10);
+        inputFechaEntrega.min = moverFecha(fechaOriginal, -2);
+        inputFechaEntrega.max = moverFecha(fechaOriginal, 2);
+        inputFechaEntrega.value = String(evento.startStr || "").slice(0, 10);
+        inputFechaEntrega.disabled = !fechaOriginal;
+        btnGuardarFecha.disabled = !fechaOriginal;
+        errorFecha.style.display = "none";
+        errorFecha.textContent = "";
+        exitoFecha.style.display = "none";
+        exitoFecha.textContent = "";
+        var estadosEditables = ["REGISTRADO", "EN_PREPARACION", "LISTO", "ENTREGADO"];
+        selectEstado.value = estadosEditables.indexOf(props.estadoClave) !== -1
+            ? props.estadoClave
+            : "";
+        btnGuardarEstado.disabled = !selectEstado.value;
+        errorEstado.style.display = "none";
+        errorEstado.textContent = "";
+        exitoEstado.style.display = "none";
+        exitoEstado.textContent = "";
+
+        // SCRUM-120 - Se guarda todo lo necesario para el recibo. La fecha
+        // de entrega vive en evento.startStr (no en extendedProps).
+        pedidoActualDatos = {
+            nombreCliente: props.nombreCliente,
+            telefono: props.telefono,
+            tipoProducto: props.tipoProducto,
+            productos: props.productos || [],
+            estado: props.estado,
+            fechaEntrega: evento.startStr,
+            franjaHoraria: props.franjaHoraria,
+            montoTotal: props.montoTotal,
+            montoAdelanto: props.montoAdelanto,
+            montoPagado: props.montoPagado,
+            saldoPendiente: props.saldoPendiente,
+            metodoPago: props.metodoPago,
+            fechaEntregaOriginal: fechaOriginal,
+        };
+
+        document.querySelector("#sf-modal-resumen .sf-modal__title").textContent =
+            "Pedido #" + (pedidoActualId || "—") + " · " + (props.nombreCliente || "Cliente");
+        var etiquetaEstado = document.getElementById("sf-modal-cliente");
+        etiquetaEstado.textContent = props.estado || "Sin estado";
+        etiquetaEstado.style.setProperty(
+            "--sf-order-state-color",
+            evento.backgroundColor || "var(--sf-primary)"
+        );
+        var productoModal = document.getElementById("sf-modal-producto");
+        productoModal.textContent = "";
+        if (Array.isArray(props.productos) && props.productos.length) {
+            var listaProductos = document.createElement("ul");
+            listaProductos.className = "sf-modal-productos";
+            props.productos.forEach(function (producto) {
+                var linea = document.createElement("li");
+                linea.textContent = (producto.etiqueta || producto.nombre || "Producto")
+                    + (producto.esDemo ? " (demo)" : "");
+                listaProductos.appendChild(linea);
+            });
+            productoModal.appendChild(listaProductos);
+        } else {
+            productoModal.textContent = props.tipoProducto || "—";
+        }
+        document.getElementById("sf-modal-saldo-pendiente").textContent =
+            formatearMonto(props.saldoPendiente);
+
+        // SCRUM-120 - Si el pedido ya está liquidado (saldo 0), se puede
+        // descargar el recibo directo, sin necesidad de registrar otro pago.
+        var btnReciboResumen = document.getElementById("sf-btn-recibo-resumen");
+        var saldoActual = Number(props.saldoPendiente);
+        var saldoVerificable = props.saldoPendiente !== null
+            && props.saldoPendiente !== undefined
+            && props.saldoPendiente !== ""
+            && Number.isFinite(saldoActual);
+        var yaEstaPagado = saldoVerificable && saldoActual <= 0;
+        btnReciboResumen.style.display = yaEstaPagado ? "block" : "none";
+
+        formPago.reset();
+        limpiarErrores();
+
+        if (yaEstaPagado) {
+            selectMetodo.disabled = true;
+            inputMonto.disabled = true;
+            btnRegistrarPago.disabled = true;
+            errorGeneral.style.display = "block";
+            errorGeneral.textContent = "Este pedido ya está completamente pagado.";
+        } else {
+            selectMetodo.disabled = false;
+            inputMonto.disabled = false;
+            btnRegistrarPago.disabled = false;
+            btnRegistrarPago.textContent = "Registrar pago";
+            errorGeneral.style.display = "none";
+            errorGeneral.textContent = "";
+        }
+        inputMonto.max = saldoVerificable ? saldoActual.toFixed(2) : "";
+        vistaResumen.style.display = "block";
+        vistaComprobante.style.display = "none";
+        modalOverlay.style.display = "flex";
+    }
+
+    function cerrarModalPago() {
+        modalOverlay.style.display = "none";
+        pedidoActualId = null;
+    }
+
+    document.getElementById("sf-modal-cerrar").addEventListener("click", cerrarModalPago);
+    document.getElementById("sf-btn-cerrar-comprobante").addEventListener("click", function () {
+        cerrarModalPago();
+        calendar.refetchEvents();
+    });
+    modalOverlay.addEventListener("click", function (evt) {
+        if (evt.target === modalOverlay) {
+            cerrarModalPago();
+        }
+    });
+
+    // Lee el token CSRF que Django deja en la cookie (necesario para el POST).
+    function obtenerCsrfToken() {
+        var match = document.cookie.match(/(^|;\s*)csrftoken=([^;]*)/);
+        return match ? decodeURIComponent(match[2]) : "";
+    }
+
+    formFecha.addEventListener("submit", function (evt) {
+        evt.preventDefault();
+        if (!pedidoActualId || !inputFechaEntrega.value) {
+            return;
+        }
+
+        btnGuardarFecha.disabled = true;
+        btnGuardarFecha.textContent = "Guardando...";
+        errorFecha.style.display = "none";
+        exitoFecha.style.display = "none";
+
+        var url = reprogramarPedidoUrlBase.replace("__ID__", encodeURIComponent(pedidoActualId));
+        fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": obtenerCsrfToken(),
+                "X-Requested-With": "XMLHttpRequest",
+            },
+            body: JSON.stringify({ fecha_entrega: inputFechaEntrega.value }),
+        })
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok) {
+                        throw new Error(data.error || "No se pudo cambiar la fecha. Revisa el rango permitido.");
+                    }
+                    return data;
+                });
+            })
+            .then(function (data) {
+                pedidoActualDatos.fechaEntrega = data.fechaEntrega;
+                if (data.fechaEntregaOriginal) {
+                    pedidoActualDatos.fechaEntregaOriginal = data.fechaEntregaOriginal;
+                }
+                var evento = calendar.getEventById(pedidoActualId);
+                if (evento) {
+                    evento.setStart(data.fechaEntrega);
+                }
+                exitoFecha.textContent = data.mensaje;
+                exitoFecha.style.display = "block";
+                calendar.refetchEvents();
+            })
+            .catch(function (error) {
+                errorFecha.textContent = error.message || "No pudimos actualizar la fecha. Inténtalo nuevamente.";
+                errorFecha.style.display = "block";
+            })
+            .finally(function () {
+                btnGuardarFecha.disabled = false;
+                btnGuardarFecha.textContent = "Guardar fecha";
+            });
+    });
+
+    formPago.addEventListener("submit", function (evt) {
+        evt.preventDefault();
+        if (!pedidoActualId) {
+            return;
+        }
+
+        limpiarErrores();
+        var saldoAntesDelPago = Number(pedidoActualDatos.saldoPendiente);
+        if (
+            pedidoActualDatos.saldoPendiente !== null
+            && pedidoActualDatos.saldoPendiente !== undefined
+            && pedidoActualDatos.saldoPendiente !== ""
+            && Number.isFinite(saldoAntesDelPago)
+            && Number(inputMonto.value) > saldoAntesDelPago
+        ) {
+            errorGeneral.textContent =
+                "El monto supera lo que falta por pagar (" + formatearMonto(saldoAntesDelPago) + ").";
+            errorGeneral.style.display = "block";
+            return;
+        }
+        btnRegistrarPago.disabled = true;
+        btnRegistrarPago.textContent = "Registrando...";
+
+        var url = registrarPagoUrlBase.replace("__ID__", encodeURIComponent(pedidoActualId));
+
+        fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": obtenerCsrfToken(),
+                "X-Requested-With": "XMLHttpRequest",
+            },
+            body: JSON.stringify({
+                metodo_pago: selectMetodo.value,
+                monto_cobrado: inputMonto.value,
+            }),
+        })
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    return { status: response.status, data: data };
+                });
+            })
+            .then(function (resultado) {
+                btnRegistrarPago.disabled = false;
+                btnRegistrarPago.textContent = "Registrar pago";
+
+                if (resultado.status === 201) {
+                    pedidoActualDatos.metodoPago = resultado.data.metodoPago || selectMetodo.value;
+                    var montoPagado = resultado.data.montoPagado;
+                    if (montoPagado == null) {
+                        var montoTotal = Number(pedidoActualDatos.montoTotal);
+                        var saldoPendiente = Number(resultado.data.saldoPendiente);
+                        var montoAnterior = Number(
+                            pedidoActualDatos.montoPagado != null
+                                ? pedidoActualDatos.montoPagado
+                                : (pedidoActualDatos.montoAdelanto || 0)
+                        );
+                        montoPagado = Number.isFinite(montoTotal) && Number.isFinite(saldoPendiente)
+                            ? montoTotal - saldoPendiente
+                            : montoAnterior + Number(inputMonto.value || 0);
+                    }
+                    pedidoActualDatos.montoPagado = montoPagado;
+                    pedidoActualDatos.saldoPendiente = resultado.data.saldoPendiente;
+                    pedidoActualDatos.estado = resultado.data.estado || pedidoActualDatos.estado;
+
+                    document.getElementById("sf-comprobante-cliente").textContent =
+                        pedidoActualDatos.nombreCliente || "Cliente";
+                    document.getElementById("sf-comprobante-saldo").textContent =
+                        formatearMonto(resultado.data.saldoPendiente);
+                    var saldoFinal = Number(resultado.data.saldoPendiente);
+                    var pagoCompletado = Number.isFinite(saldoFinal) && saldoFinal <= 0;
+                    var montoActual = Number(inputMonto.value);
+                    var textoPago = pagoCompletado
+                        ? "El pedido quedó pagado por completo."
+                        : "Se registró tu pago de " + formatearMonto(montoActual)
+                            + ". Aún queda pendiente " + formatearMonto(resultado.data.saldoPendiente) + ".";
+                    document.getElementById("sf-comprobante-mensaje").textContent = textoPago;
+                    document.getElementById("sf-btn-recibo-comprobante").style.display =
+                        pagoCompletado ? "inline-flex" : "none";
+                    var checkAnimado = document.querySelector(".sf-comprobante__check");
+                    checkAnimado.classList.remove("is-animated");
+                    void checkAnimado.offsetWidth;
+                    checkAnimado.classList.add("is-animated");
+                    vistaResumen.style.display = "none";
+                    vistaComprobante.style.display = "block";
+                    return;
+                }
+
+                if (resultado.status === 400 && resultado.data.errores) {
+                    if (resultado.data.errores.metodo_pago) {
+                        errorMetodo.textContent = "";
+                        var errorMetodoItem = document.createElement("li");
+                        errorMetodoItem.textContent = resultado.data.errores.metodo_pago;
+                        errorMetodo.appendChild(errorMetodoItem);
+                        document.getElementById("sf-group-metodo").classList.add("has-error");
+                    }
+                    if (resultado.data.errores.monto_cobrado) {
+                        errorMonto.textContent = "";
+                        var errorMontoItem = document.createElement("li");
+                        errorMontoItem.textContent = resultado.data.errores.monto_cobrado;
+                        errorMonto.appendChild(errorMontoItem);
+                        document.getElementById("sf-group-monto").classList.add("has-error");
+                    }
+                    return;
+                }
+
+                errorGeneral.textContent =
+                    resultado.data.error || "No se pudo registrar el pago. Intenta nuevamente.";
+                errorGeneral.style.display = "block";
+            })
+            .catch(function () {
+                btnRegistrarPago.disabled = false;
+                btnRegistrarPago.textContent = "Registrar pago";
+                errorGeneral.textContent = "No se pudo conectar con el servidor. Intenta nuevamente.";
+                errorGeneral.style.display = "block";
+            });
+    });
+
+    formEstado.addEventListener("submit", function (evt) {
+        evt.preventDefault();
+        if (!pedidoActualId) {
+            return;
+        }
+
+        btnGuardarEstado.disabled = true;
+        btnGuardarEstado.textContent = "Guardando...";
+        errorEstado.style.display = "none";
+        exitoEstado.style.display = "none";
+
+        var url = actualizarEstadoUrlBase.replace("__ID__", encodeURIComponent(pedidoActualId));
+        fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": obtenerCsrfToken(),
+                "X-Requested-With": "XMLHttpRequest",
+            },
+            body: JSON.stringify({ estado: selectEstado.value }),
+        })
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok) {
+                        throw new Error(data.error || "No se pudo actualizar el estado.");
+                    }
+                    return data;
+                });
+            })
+            .then(function (data) {
+                pedidoActualDatos.estado = data.estadoLabel;
+                exitoEstado.textContent = data.mensaje;
+                exitoEstado.style.display = "block";
+                calendar.refetchEvents();
+            })
+            .catch(function (error) {
+                errorEstado.textContent = error.message || "No se pudo conectar con el servidor.";
+                errorEstado.style.display = "block";
+            })
+            .finally(function () {
+                btnGuardarEstado.disabled = false;
+                btnGuardarEstado.textContent = "Guardar estado";
+            });
+    });
+
+    selectEstado.addEventListener("change", function () {
+        btnGuardarEstado.disabled = !selectEstado.value;
+    });
+});
+</script>
+{% endblock %}

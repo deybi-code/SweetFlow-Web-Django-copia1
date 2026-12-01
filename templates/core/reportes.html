@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+{% block title %}Reportes de ventas — SweetFlow{% endblock %}
+{% block container_class %}sf-container--wide{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sf-reportes-controles { display: grid; gap: 14px; margin-bottom: 24px; }
+    .sf-reportes-controles__principal {
+        display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .sf-periodos { display: flex; flex-wrap: wrap; gap: 10px; }
+    .sf-periodo-btn {
+        min-height: 48px; padding: 11px 20px; border: 1px solid var(--sf-border);
+        border-radius: 10px; background: var(--sf-white); color: var(--sf-secondary);
+        font: inherit; font-size: 0.95rem; font-weight: 700; cursor: pointer;
+        transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .sf-periodo-btn:hover { border-color: var(--sf-primary); color: var(--sf-primary-dark); }
+    .sf-periodo-btn.is-active {
+        border-color: var(--sf-primary-dark); background: var(--sf-primary-dark);
+        box-shadow: 0 4px 12px rgba(136, 68, 84, 0.16); color: var(--sf-white);
+    }
+    .sf-periodo-btn:focus-visible,
+    .sf-rango-personalizado__aplicar:focus-visible {
+        outline: 3px solid rgba(185, 95, 112, 0.42); outline-offset: 3px;
+    }
+    .sf-rango-personalizado {
+        display: grid; grid-template-columns: minmax(210px, 0.8fr) minmax(0, 1.7fr);
+        align-items: center; gap: 20px; padding: 18px 20px;
+        border: 1px solid var(--sf-border); border-radius: 14px; background: #FCFAF7;
+        transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .sf-rango-personalizado.is-active {
+        border-color: rgba(201, 73, 96, 0.6);
+        box-shadow: 0 0 0 3px rgba(232, 99, 122, 0.1);
+    }
+    .sf-rango-personalizado__titulo { display: flex; align-items: center; gap: 12px; }
+    .sf-rango-personalizado__icono {
+        display: grid; width: 46px; height: 46px; flex: 0 0 46px; place-items: center;
+        border: 1px solid rgba(232, 99, 122, 0.18); border-radius: 13px;
+        background: linear-gradient(145deg, #FCE9EC, var(--sf-primary-light));
+        color: var(--sf-primary-dark);
+    }
+    .sf-rango-personalizado__icono .material-symbols-rounded { font-size: 23px; }
+    .sf-rango-personalizado__titulo strong { display: block; color: var(--sf-text); font-size: 0.95rem; }
+    .sf-rango-personalizado__titulo small { display: block; margin-top: 3px; color: var(--sf-text-muted); font-size: 0.8rem; }
+    .sf-rango-personalizado__campos {
+        display: grid; grid-template-columns: repeat(2, minmax(130px, 1fr)) auto;
+        align-items: end; gap: 12px;
+    }
+    .sf-rango-personalizado__campo { min-width: 0; margin: 0; }
+    .sf-rango-personalizado__campo label {
+        display: block; margin-bottom: 7px; color: var(--sf-text);
+        font-size: 0.88rem; font-weight: 600;
+    }
+    .sf-rango-personalizado__campo input {
+        width: 100%; min-height: 46px; box-sizing: border-box;
+        padding: 11px 14px; border: 1px solid var(--sf-border); border-radius: 10px;
+        background: #FCFAF7; color: var(--sf-text); font: inherit;
+        transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    }
+    .sf-rango-personalizado__campo input:focus {
+        border-color: var(--sf-primary); outline: none; background: var(--sf-white);
+        box-shadow: 0 0 0 4px var(--sf-primary-light);
+    }
+    .sf-rango-personalizado__aplicar { min-height: 46px; white-space: nowrap; }
+    .sf-excel-icono { font-size: 20px; }
+    .sf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .sf-kpi { position: relative; overflow: hidden; background: var(--sf-cream); border: 1px solid var(--sf-border); border-radius: 14px; padding: 18px; }
+    .sf-kpi__icon { display: grid; width: 46px; height: 46px; place-items: center; margin-bottom: 14px; border: 1px solid rgba(232, 99, 122, 0.18); border-radius: 14px; background: linear-gradient(145deg, #FCE9EC, var(--sf-primary-light)); color: var(--sf-primary-dark); }
+    .sf-kpi__icon svg { display: block; width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+    .sf-kpi span { display: block; font-size: 0.75rem; color: var(--sf-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .sf-kpi strong { display: block; margin-top: 4px; color: var(--sf-secondary); font-size: 1.5rem; }
+    .sf-kpi small { display: block; margin-top: 6px; color: var(--sf-text-muted); font-size: 0.82rem; }
+    .sf-kpi small.is-up { color: var(--sf-success); }
+    .sf-kpi small.is-down { color: var(--sf-error); }
+    .sf-charts { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 18px; }
+    .sf-chart-box { position: relative; min-width: 0; height: 350px; padding: 18px; border: 1px solid var(--sf-border); border-radius: 14px; background: var(--sf-white); }
+    .sf-chart-box h2 { font-size: 1rem; color: var(--sf-secondary); margin: 0 0 14px; }
+    .sf-vacio { color: var(--sf-text-muted); text-align: center; margin: 18px 0 0; padding: 18px; border-radius: 12px; background: var(--sf-cream); display: none; }
+    .sf-reportes-loading { margin: 0 0 14px; color: var(--sf-text-muted); }
+    .sf-reportes-controles [disabled] { opacity: 0.6; cursor: wait; }
+    @media (max-width: 900px) {
+        .sf-rango-personalizado { grid-template-columns: 1fr; gap: 14px; }
+        .sf-rango-personalizado__campos { grid-template-columns: repeat(2, minmax(130px, 1fr)) auto; }
+        .sf-charts { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+        .sf-reportes-controles__principal { align-items: stretch; flex-direction: column; }
+        .sf-periodos { display: grid; grid-template-columns: 1fr 1fr; }
+        .sf-periodo-btn { padding-right: 10px; padding-left: 10px; }
+        .sf-rango-personalizado { padding: 16px; }
+        .sf-rango-personalizado__campos { grid-template-columns: 1fr; }
+        .sf-rango-personalizado__aplicar,
+        .sf-btn--sec { width: 100%; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sf-card">
+    <h1>Reportes de ventas</h1>
+    <p class="sf-card__subtitle" id="rango-texto">Ventas y pedidos agrupados por fecha de entrega.</p>
+
+    <div class="sf-reportes-controles">
+      <div class="sf-reportes-controles__principal">
+        <div class="sf-periodos" role="group" aria-label="Periodo del reporte">
+            <button type="button" class="sf-periodo-btn is-active" data-rango="semana">Semana actual</button>
+            <button type="button" class="sf-periodo-btn" data-rango="mes">Mes actual</button>
+        </div>
+        <a id="btn-excel" class="sf-btn sf-btn--sec" href="{% url 'reportes_excel' %}?rango=semana">
+            <span class="material-symbols-rounded sf-excel-icono" aria-hidden="true">download</span>Exportar a Excel
+        </a>
+      </div>
+        <form id="sf-form-rango-personalizado" class="sf-rango-personalizado">
+            <div class="sf-rango-personalizado__titulo">
+                <span class="sf-rango-personalizado__icono">
+                    <span class="material-symbols-rounded" aria-hidden="true">date_range</span>
+                </span>
+                <span><strong>Rango personalizado</strong><small>Consulta cualquier periodo de entrega.</small></span>
+            </div>
+            <div class="sf-rango-personalizado__campos">
+                <div class="sf-form-group sf-rango-personalizado__campo">
+                    <label for="sf-rango-desde">Desde</label>
+                    <input type="date" id="sf-rango-desde" name="desde" required>
+                </div>
+                <div class="sf-form-group sf-rango-personalizado__campo">
+                    <label for="sf-rango-hasta">Hasta</label>
+                    <input type="date" id="sf-rango-hasta" name="hasta" required>
+                </div>
+                <button type="submit" class="sf-btn sf-rango-personalizado__aplicar" id="sf-aplicar-rango">Aplicar rango</button>
+            </div>
+        </form>
+    </div>
+
+    <p id="reportes-loading" class="sf-reportes-loading" role="status" aria-live="polite">Cargando tus reportes…</p>
+    <div id="reportes-error" class="sf-alert sf-alert--error" style="display:none;" role="alert"></div>
+
+    <div class="sf-kpis">
+        <div class="sf-kpi">
+            <div class="sf-kpi__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <rect x="3.5" y="6" width="17" height="13" rx="2.5"></rect>
+                    <path d="M3.5 9.5h17M7 15h3"></path>
+                    <path d="M15.2 3.8 12 2.5 8.8 3.8"></path>
+                </svg>
+            </div>
+            <span>Ventas del periodo</span><strong id="kpi-ventas">S/ 0.00</strong>
+        </div>
+        <div class="sf-kpi">
+            <div class="sf-kpi__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <path d="M5 10.5h14l-1.2 9H6.2L5 10.5Z"></path>
+                    <path d="M8 10.5c0-1.2.9-2.1 2-2.1.4-1.8 1.5-2.9 3-2.9s2.6 1.1 3 2.9c1.1 0 2 .9 2 2.1"></path>
+                    <path d="M8.5 13.5v3M12 13.5v3M15.5 13.5v3"></path>
+                </svg>
+            </div>
+            <span>Pedidos recibidos</span><strong id="kpi-pedidos">0</strong>
+        </div>
+        <div class="sf-kpi">
+            <div class="sf-kpi__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <path d="M4 19.5h16"></path>
+                    <path d="M6.5 16v-4M11 16V8M15.5 16v-6"></path>
+                    <path d="m5.5 8 4.2-3.5 4 2.4L19 3.5"></path>
+                    <path d="M15.8 3.5H19v3.2"></path>
+                </svg>
+            </div>
+            <span>Comparación de ventas</span><strong id="kpi-comparacion">—</strong>
+            <small id="kpi-comparacion-detalle">Frente al periodo anterior</small>
+        </div>
+    </div>
+
+    <div class="sf-charts">
+        <div class="sf-chart-box"><h2>Ventas por día</h2><canvas id="grafico-barras" aria-label="Gráfico de ventas por día" role="img"></canvas></div>
+        <div class="sf-chart-box"><h2>Pedidos por estado</h2><canvas id="grafico-pastel" aria-label="Gráfico de pedidos por estado" role="img"></canvas></div>
+    </div>
+    <p class="sf-vacio" id="sin-datos"><span class="material-symbols-rounded" aria-hidden="true">bar_chart</span> Todavía no hay pedidos en este periodo. Cuando lleguen, tus resultados aparecerán aquí.</p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    var URL_DATOS = "{% url 'reportes_datos_json' %}";
+    var URL_EXCEL = "{% url 'reportes_excel' %}";
+    var PALETA = ["#E8637A", "#E8A33D", "#4CAF7D", "#7A5C46", "#C94960", "#F7D6DC", "#7A6F65"];
+    var graficoBarras = null, graficoPastel = null;
+    var formRango = document.getElementById("sf-form-rango-personalizado");
+    var inputDesde = document.getElementById("sf-rango-desde");
+    var inputHasta = document.getElementById("sf-rango-hasta");
+    var botonAplicarRango = document.getElementById("sf-aplicar-rango");
+
+    function fmtDia(iso) { var p = iso.split("-"); return p[2] + "/" + p[1]; }
+    function fmtMoneda(n) { return "S/ " + Number(n).toFixed(2); }
+    function fmtVariacion(valor) {
+        return (valor > 0 ? "+" : "") + Number(valor).toLocaleString("es-PE", { maximumFractionDigits: 1 }) + "%";
+    }
+
+    function render(datos) {
+        var comparacion = datos.comparacion || {};
+        var kpiComparacion = document.getElementById("kpi-comparacion");
+        var detalleComparacion = document.getElementById("kpi-comparacion-detalle");
+        document.getElementById("kpi-ventas").textContent = fmtMoneda(datos.totalVentas);
+        document.getElementById("kpi-pedidos").textContent = Number(datos.totalPedidos).toLocaleString("es-PE");
+        document.getElementById("rango-texto").textContent =
+            "Del " + fmtDia(datos.inicio) + " al " + fmtDia(datos.fin) + " · pedidos agrupados por fecha de entrega.";
+        document.getElementById("sin-datos").style.display = datos.totalPedidos ? "none" : "block";
+        if (comparacion.variacionVentas === null || comparacion.variacionVentas === undefined) {
+            kpiComparacion.textContent = "Sin base";
+            detalleComparacion.textContent = "No hubo ventas en el periodo anterior";
+            detalleComparacion.className = "";
+        } else {
+            kpiComparacion.textContent = fmtVariacion(comparacion.variacionVentas);
+            detalleComparacion.textContent = fmtMoneda(comparacion.totalVentas)
+                + " en el periodo anterior · diferencia " + fmtMoneda(Math.abs(comparacion.diferenciaVentas));
+            detalleComparacion.className = comparacion.variacionVentas > 0
+                ? "is-up" : (comparacion.variacionVentas < 0 ? "is-down" : "");
+        }
+
+        if (graficoBarras) graficoBarras.destroy();
+        if (graficoPastel) graficoPastel.destroy();
+
+        graficoBarras = new Chart(document.getElementById("grafico-barras"), {
+            type: "bar",
+            data: {
+                labels: datos.barras.labels.map(fmtDia),
+                datasets: [{
+                    label: "Ventas (S/)",
+                    data: datos.barras.valores,
+                    backgroundColor: "rgba(232, 99, 122, 0.78)",
+                    hoverBackgroundColor: "#C94960",
+                    borderRadius: 8,
+                    maxBarThickness: 38,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { intersect: false, mode: "index" },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: function (context) { return " " + fmtMoneda(context.parsed.y); } } },
+                },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: "#7A6F65" } },
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: "rgba(122, 111, 101, 0.12)" },
+                        ticks: { color: "#7A6F65", callback: function (valor) { return "S/ " + valor; } },
+                    },
+                },
+            }
+        });
+
+        graficoPastel = new Chart(document.getElementById("grafico-pastel"), {
+            type: "doughnut",
+            data: {
+                labels: datos.pastel.labels,
+                datasets: [{ data: datos.pastel.valores, backgroundColor: PALETA, borderWidth: 3, borderColor: "#fff" }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "62%",
+                plugins: {
+                    legend: { position: "bottom", labels: { usePointStyle: true, padding: 16 } },
+                    tooltip: { callbacks: { label: function (context) { return " " + context.label + ": " + context.parsed; } } },
+                },
+            }
+        });
+    }
+
+    function cargar(rango, desde, hasta) {
+        var errorBox = document.getElementById("reportes-error");
+        var loading = document.getElementById("reportes-loading");
+        var botones = document.querySelectorAll(".sf-periodo-btn");
+        var parametros = new URLSearchParams({ rango: rango });
+        if (rango === "personalizado") {
+            parametros.set("desde", desde);
+            parametros.set("hasta", hasta);
+        }
+        errorBox.style.display = "none";
+        errorBox.textContent = "";
+        loading.style.display = "block";
+        loading.textContent = "Cargando tus reportes…";
+        botones.forEach(function (boton) { boton.disabled = true; });
+        inputDesde.disabled = true;
+        inputHasta.disabled = true;
+        botonAplicarRango.disabled = true;
+        document.getElementById("btn-excel").href = URL_EXCEL + "?" + parametros.toString();
+        fetch(URL_DATOS + "?" + parametros.toString(), { headers: { "Accept": "application/json" } })
+            .then(function (r) {
+                return r.json().then(function (d) {
+                    if (!r.ok) throw new Error(d.error || "No se pudieron cargar los reportes.");
+                    return d;
+                });
+            })
+            .then(render)
+            .catch(function (e) {
+                errorBox.textContent = e.message || "No se pudieron cargar los reportes. Inténtalo de nuevo.";
+                errorBox.style.display = "block";
+                loading.textContent = "No se pudieron actualizar los reportes.";
+            })
+            .finally(function () {
+                if (errorBox.style.display === "none") loading.style.display = "none";
+                botones.forEach(function (boton) { boton.disabled = false; });
+                inputDesde.disabled = false;
+                inputHasta.disabled = false;
+                botonAplicarRango.disabled = false;
+            });
+    }
+
+    document.querySelectorAll(".sf-periodo-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            document.querySelectorAll(".sf-periodo-btn").forEach(function (b) { b.classList.remove("is-active"); });
+            formRango.classList.remove("is-active");
+            btn.classList.add("is-active");
+            cargar(btn.dataset.rango);
+        });
+    });
+
+    formRango.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (!formRango.reportValidity()) return;
+        if (inputHasta.value < inputDesde.value) {
+            var errorBox = document.getElementById("reportes-error");
+            errorBox.textContent = "La fecha Hasta no puede ser anterior a la fecha Desde.";
+            errorBox.style.display = "block";
+            return;
+        }
+        document.querySelectorAll(".sf-periodo-btn").forEach(function (boton) {
+            boton.classList.remove("is-active");
+        });
+        formRango.classList.add("is-active");
+        cargar("personalizado", inputDesde.value, inputHasta.value);
+    });
+
+    cargar("semana");
+})();
+</script>
+{% endblock %}

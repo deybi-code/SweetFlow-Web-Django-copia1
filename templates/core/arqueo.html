@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Arqueo de caja — SweetFlow{% endblock %}
+{% block container_class %}sf-container--wide{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sf-arq-barra { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 20px; }
+    .sf-arq-barra label { display: block; font-weight: 600; color: var(--sf-secondary); margin-bottom: 4px; font-size: 0.85rem; }
+    .sf-arq-barra input[type=date] { padding: 9px 12px; border: 1.5px solid var(--sf-border); border-radius: 8px; font-family: var(--sf-font-base); background: var(--sf-cream); }
+    .sf-arq-acciones { margin-left: auto; display: flex; gap: 10px; }
+    .sf-tabla { width: 100%; border-collapse: collapse; margin-bottom: 26px; font-size: 0.92rem; }
+    .sf-tabla th { background: var(--sf-primary); color: var(--sf-white); text-align: left; padding: 10px 12px; }
+    .sf-tabla td { padding: 9px 12px; border-bottom: 1px solid var(--sf-border); }
+    .sf-tabla .num { text-align: right; white-space: nowrap; }
+    .sf-tabla tr.total td { background: var(--sf-primary-light); font-weight: 700; }
+    .sf-tabla tr.descuadre td { color: var(--sf-error); background: #FDEEEE; }
+    .sf-arq-h { color: var(--sf-primary-dark); font-size: 1.05rem; margin: 6px 0 8px; }
+    .sf-tabla-scroll { overflow-x: auto; }
+    @media print {
+        .sf-navbar, .sf-arq-barra, .sf-alert { display: none !important; }
+        .sf-card { box-shadow: none; border: none; }
+        .sf-print-estado { display: block !important; }
+    }
+    .sf-print-estado { display: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sf-card">
+    <h1>Arqueo de caja</h1>
+    <p class="sf-card__subtitle">Balance diario de adelantos y liquidaciones de los pedidos con entrega en la fecha elegida.</p>
+
+    <form method="get" class="sf-arq-barra">
+        <div>
+            <label for="fecha">Fecha</label>
+            <input type="date" id="fecha" name="fecha" value="{{ fecha }}">
+        </div>
+        <button type="submit" class="sf-btn">Ver arqueo</button>
+        {% if arqueo %}
+        <div class="sf-arq-acciones">
+            <a class="sf-btn sf-btn--sec" href="{% url 'arqueo_caja_pdf' %}?fecha={{ fecha }}" target="_blank" rel="noopener" style="text-decoration:none;">Exportar PDF</a>
+            <a class="sf-btn sf-btn--sec" href="{% url 'arqueo_caja_excel' %}?fecha={{ fecha }}" style="text-decoration:none;">Exportar a Excel</a>
+            <button type="button" class="sf-btn sf-btn--sec" onclick="window.print()">Imprimir</button>
+        </div>
+        {% endif %}
+    </form>
+
+    {% if error %}
+        <div class="sf-alert sf-alert--error">{{ error }}</div>
+    {% endif %}
+
+    {% if arqueo %}
+        {% if arqueo.cuadra %}
+            <div class="sf-alert sf-alert--success"><span class="sf-alert__text">Los montos coinciden: adelantos + liquidaciones + saldo pendiente = total de los pedidos.</span></div>
+        {% else %}
+            <div class="sf-alert sf-alert--error">
+                <span class="sf-alert__text">Descuadre detectado: {% if arqueo.descuadres %}{{ arqueo.descuadres|length }} pedido(s) no cuadran (ver filas en rojo).{% endif %}{% if arqueo.difGlobal %} Diferencia global: S/ {{ arqueo.difGlobal|floatformat:2 }}.{% endif %}</span>
+            </div>
+        {% endif %}
+
+        <h2 class="sf-arq-h">Resumen del día</h2>
+        <table class="sf-tabla">
+            <thead><tr><th>Concepto</th><th class="num">Monto</th></tr></thead>
+            <tbody>
+                <tr><td>Pedidos del día</td><td class="num">{{ arqueo.cantidad }}</td></tr>
+                <tr><td>Adelantos cobrados</td><td class="num">S/ {{ arqueo.totalAdelantos|floatformat:2 }}</td></tr>
+                <tr><td>Liquidaciones cobradas</td><td class="num">S/ {{ arqueo.totalLiquidaciones|floatformat:2 }}</td></tr>
+                <tr class="total"><td>TOTAL COBRADO</td><td class="num">S/ {{ arqueo.totalCobrado|floatformat:2 }}</td></tr>
+                <tr><td>Saldo pendiente de cobro</td><td class="num">S/ {{ arqueo.totalSaldo|floatformat:2 }}</td></tr>
+                <tr><td>Total de los pedidos</td><td class="num">S/ {{ arqueo.totalPedidos|floatformat:2 }}</td></tr>
+            </tbody>
+        </table>
+
+        <h2 class="sf-arq-h">Liquidaciones por método de pago</h2>
+        <table class="sf-tabla">
+            <thead><tr><th>Método</th><th class="num">Monto</th></tr></thead>
+            <tbody>
+                {% for m in arqueo.porMetodo %}
+                <tr><td>{{ m.metodo }}</td><td class="num">S/ {{ m.monto|floatformat:2 }}</td></tr>
+                {% empty %}
+                <tr><td colspan="2">Sin liquidaciones registradas.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <h2 class="sf-arq-h">Detalle por pedido</h2>
+        <div class="sf-tabla-scroll">
+        <table class="sf-tabla">
+            <thead><tr><th>N.°</th><th>Cliente</th><th>Estado</th><th class="num">Total</th><th class="num">Adelanto</th><th class="num">Liquidación</th><th class="num">Saldo</th><th>Validación</th></tr></thead>
+            <tbody>
+                {% for p in arqueo.pedidos %}
+                <tr class="{% if not p.cuadra %}descuadre{% endif %}">
+                    <td>{{ p.id }}</td><td>{{ p.cliente }}</td><td>{{ p.estado }}</td>
+                    <td class="num">{{ p.total|floatformat:2 }}</td>
+                    <td class="num">{{ p.adelanto|floatformat:2 }}</td>
+                    <td class="num">{{ p.liquidacion|floatformat:2 }}</td>
+                    <td class="num">{{ p.saldo|floatformat:2 }}</td>
+                    <td>{% if p.cuadra %}<span class="material-symbols-rounded" aria-label="Cuadra">check_circle</span> Cuadra{% else %}<span class="material-symbols-rounded" aria-label="Descuadre">warning</span> Dif. S/ {{ p.diferencia|floatformat:2 }}{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8">No hay pedidos con entrega en esta fecha.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

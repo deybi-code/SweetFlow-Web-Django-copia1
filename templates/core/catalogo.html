@@ -1,0 +1,1099 @@
+{% extends "base.html" %}
+{% block title %}Catálogo de productos — SweetFlow{% endblock %}
+{% block container_class %}sf-container--wide{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sf-catalogo-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 20px;
+    }
+
+    .sf-catalogo-tools {
+        display: grid;
+        grid-template-columns: minmax(220px, 1fr) repeat(2, minmax(170px, 220px));
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+
+    .sf-catalogo-tools input,
+    .sf-catalogo-tools select {
+        min-width: 0;
+        width: 100%;
+        border: 1px solid var(--sf-border);
+        border-radius: 10px;
+        padding: 11px 13px;
+        background: var(--sf-white);
+        color: var(--sf-text);
+        font: inherit;
+    }
+
+    .sf-catalogo-tools input:focus,
+    .sf-catalogo-tools select:focus {
+        outline: 3px solid rgba(232, 99, 122, 0.2);
+        border-color: var(--sf-primary);
+    }
+
+    .sf-catalogo-resumen {
+        margin: 0 0 12px;
+        color: var(--sf-text-muted);
+        font-size: 0.9rem;
+    }
+
+    .sf-catalogo-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 18px;
+    }
+
+    .sf-product-card {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid var(--sf-border);
+        border-radius: 16px;
+        background: var(--sf-white);
+        box-shadow: 0 5px 18px rgba(83, 54, 43, 0.06);
+        animation: sf-card-appear 220ms ease both;
+        transition: transform 180ms ease, box-shadow 180ms ease;
+    }
+
+    .sf-product-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 26px rgba(83, 54, 43, 0.12);
+    }
+
+    .sf-product-card__image {
+        display: grid;
+        height: 178px;
+        place-items: center;
+        overflow: hidden;
+        background: linear-gradient(145deg, var(--sf-cream), var(--sf-primary-light));
+        color: var(--sf-primary-dark);
+        font-size: 3rem;
+    }
+
+    .sf-product-card__image img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .sf-product-card__image--vacia {
+        align-content: center;
+        gap: 8px;
+        padding: 14px;
+        box-sizing: border-box;
+    }
+
+    .sf-product-card__image--vacia .material-symbols-rounded {
+        font-size: 2.5rem;
+        opacity: 0.78;
+    }
+
+    .sf-product-card__image-mensaje {
+        color: var(--sf-text-muted);
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-align: center;
+    }
+
+    .sf-product-card__content {
+        display: grid;
+        flex: 1;
+        grid-template-rows: auto auto 1fr auto;
+        gap: 10px;
+        padding: 15px;
+    }
+
+    .sf-product-card__topline {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .sf-product-card__name {
+        margin: 0;
+        color: var(--sf-secondary);
+        font-size: 1.02rem;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+
+    .sf-product-card__category {
+        margin: 0;
+        color: var(--sf-text-muted);
+        font-size: 0.88rem;
+    }
+
+    .sf-product-card__price {
+        color: var(--sf-primary-dark);
+        font-size: 1.16rem;
+        font-weight: 800;
+    }
+
+    .sf-product-card .sf-link-btn--editar {
+        width: 100%;
+    }
+
+    .sf-catalogo-empty {
+        grid-column: 1 / -1;
+        padding: 42px 18px;
+        border: 1px dashed var(--sf-border);
+        border-radius: 16px;
+        background: var(--sf-cream);
+        text-align: center;
+    }
+
+    .sf-catalogo-empty__icon {
+        display: block;
+        margin-bottom: 10px;
+        font-size: 2.5rem;
+    }
+
+    .sf-catalogo-empty h2 {
+        margin: 0 0 6px;
+        color: var(--sf-secondary);
+        font-size: 1.1rem;
+    }
+
+    .sf-catalogo-empty p {
+        margin: 0;
+        color: var(--sf-text-muted);
+    }
+
+    .sf-catalogo-loading {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        min-height: 190px;
+        color: var(--sf-text-muted);
+    }
+
+    .sf-catalogo-loading::before {
+        width: 20px;
+        height: 20px;
+        border: 3px solid var(--sf-primary-light);
+        border-top-color: var(--sf-primary);
+        border-radius: 50%;
+        content: "";
+        animation: sf-spin 800ms linear infinite;
+    }
+
+    @keyframes sf-spin { to { transform: rotate(360deg); } }
+    @keyframes sf-card-appear {
+        from { opacity: 0; transform: translateY(7px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sf-product-card,
+        .sf-catalogo-loading::before { animation: none; }
+        .sf-product-card { transition: none; }
+    }
+
+    @media (max-width: 680px) {
+        .sf-catalogo-tools { grid-template-columns: 1fr; }
+        .sf-catalogo-header { align-items: flex-start; gap: 14px; flex-direction: column; }
+        .sf-catalogo-grid { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; }
+        .sf-product-card__image { height: 145px; }
+    }
+
+    .sf-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .sf-table-scroll {
+        overflow-x: auto;
+    }
+
+    .sf-catalogo-foto {
+        width: 64px;
+        height: 64px;
+        border: 1px solid var(--sf-border);
+        border-radius: 12px;
+        background: var(--sf-cream);
+        object-fit: cover;
+    }
+
+    .sf-catalogo-foto--vacia {
+        display: grid;
+        place-items: center;
+        color: var(--sf-primary-dark);
+        font-size: 1.35rem;
+    }
+
+    .sf-producto-imagen {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        padding: 14px;
+        border: 1px dashed var(--sf-border);
+        border-radius: 14px;
+        background: #FCFAF7;
+    }
+
+    .sf-producto-imagen__preview {
+        grid-column: 1 / -1;
+        display: grid;
+        min-height: 150px;
+        place-items: center;
+        overflow: hidden;
+        border-radius: 10px;
+        background: var(--sf-cream);
+    }
+
+    .sf-producto-imagen__preview img {
+        display: block;
+        width: 100%;
+        max-height: 230px;
+        object-fit: contain;
+    }
+
+    .sf-producto-imagen__titulo {
+        margin: 0 0 7px;
+        color: var(--sf-text);
+        font-size: 0.88rem;
+        font-weight: 600;
+    }
+
+    .sf-producto-imagen__vacia {
+        padding: 30px 12px;
+        color: var(--sf-text-muted);
+        text-align: center;
+    }
+
+    .sf-producto-imagen__ayuda {
+        color: var(--sf-text-muted);
+        font-size: 0.8rem;
+    }
+
+    .sf-producto-imagen__archivo {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        clip-path: inset(50%);
+    }
+
+    .sf-producto-imagen__archivo:focus-visible + .sf-btn--sec {
+        outline: 3px solid rgba(232, 99, 122, 0.42);
+        outline-offset: 3px;
+    }
+
+    .sf-producto-imagen .sf-btn--sec {
+        display: inline-flex;
+        align-items: center;
+        padding: 8px 14px;
+        border: 1px solid var(--sf-border);
+        border-radius: 9px;
+        background: var(--sf-white);
+        color: var(--sf-primary-dark);
+        font-size: 0.86rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .sf-table th,
+    .sf-table td {
+        text-align: left;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--sf-border);
+        font-size: 0.92rem;
+    }
+
+    .sf-table th {
+        color: var(--sf-secondary);
+        font-weight: 700;
+    }
+
+    .sf-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+
+    .sf-badge--activo {
+        background-color: #E7F6EE;
+        color: var(--sf-success);
+    }
+
+    .sf-badge--inactivo {
+        background-color: #FDEEEE;
+        color: var(--sf-error);
+    }
+
+    .sf-link-btn {
+        background: none;
+        border: none;
+        color: var(--sf-primary-dark);
+        font-weight: 600;
+        cursor: pointer;
+        padding: 0;
+        font-size: 0.9rem;
+    }
+
+    .sf-link-btn:hover {
+        text-decoration: underline;
+    }
+
+    .sf-link-btn--editar {
+        padding: 8px 14px;
+        border: 1px solid var(--sf-primary-light);
+        border-radius: 9px;
+        background: var(--sf-primary-light);
+        color: var(--sf-primary-dark);
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .sf-link-btn--editar:hover {
+        border-color: var(--sf-primary);
+        background: var(--sf-white);
+        text-decoration: none;
+    }
+
+    .sf-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        margin-top: 20px;
+    }
+
+    .sf-pagination button {
+        background-color: var(--sf-white);
+        border: 1.5px solid var(--sf-border);
+        border-radius: 8px;
+        padding: 6px 14px;
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--sf-secondary);
+    }
+
+    .sf-pagination button:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    /* Modal (mismo patrón visual que el de registro de pago del calendario) */
+    .sf-modal-overlay {
+        position: fixed;
+        inset: 0;
+        background-color: rgba(43, 33, 24, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        padding: 16px;
+    }
+
+    .sf-modal {
+        position: relative;
+        background-color: var(--sf-white);
+        border-radius: 14px;
+        padding: 38px;
+        width: min(900px, calc(100vw - 48px));
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+        overflow-x: hidden;
+        box-sizing: border-box;
+        box-shadow: 0 12px 32px var(--sf-shadow);
+    }
+
+    .sf-modal h2 {
+        color: var(--sf-primary-dark);
+        margin: 0 0 6px;
+        font-size: 1.55rem;
+    }
+
+    .sf-modal__subtitle {
+        margin: 0 0 26px;
+        color: var(--sf-text-muted);
+    }
+
+    .sf-producto-form-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+        gap: 30px;
+        align-items: start;
+    }
+
+    .sf-producto-form-fields,
+    .sf-producto-imagen-group {
+        min-width: 0;
+    }
+
+    .sf-producto-imagen-group {
+        margin-bottom: 20px;
+    }
+
+    .sf-producto-imagen__preview {
+        min-height: 220px;
+    }
+
+    .sf-producto-imagen__preview img {
+        max-height: 320px;
+    }
+
+    .sf-producto-form-footer {
+        display: flex;
+        justify-content: flex-end;
+        padding-top: 20px;
+        border-top: 1px solid var(--sf-border);
+    }
+
+    .sf-producto-form-footer .sf-btn {
+        min-width: 180px;
+    }
+
+    .sf-modal__close {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        background: none;
+        border: none;
+        font-size: 1.4rem;
+        line-height: 1;
+        color: var(--sf-text-muted);
+        cursor: pointer;
+    }
+
+    .sf-modal__close:hover {
+        color: var(--sf-error);
+    }
+
+    .sf-checkbox-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .sf-checkbox-row input {
+        width: auto;
+    }
+
+    @media (max-width: 680px) {
+        .sf-modal--producto {
+            width: calc(100vw - 32px);
+            padding: 26px 20px;
+        }
+
+        .sf-producto-form-layout {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 8px;
+        }
+
+        .sf-producto-form-footer .sf-btn {
+            width: 100%;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sf-card">
+    <div class="sf-catalogo-header">
+        <div>
+            <h1>Catálogo de productos</h1>
+            <p class="sf-card__subtitle" style="margin-bottom:0;">Precios base usados al crear un pedido nuevo.</p>
+        </div>
+        <button type="button" class="sf-btn" id="sf-btn-nuevo-producto">+ Nuevo producto</button>
+    </div>
+
+    <div id="sf-catalogo-error" class="sf-alert sf-alert--error" style="display:none;">
+        <span id="sf-catalogo-error-text"></span>
+        <button type="button" class="sf-link-btn" id="sf-catalogo-reintentar" style="display:none;">Intentar de nuevo</button>
+    </div>
+
+    <div class="sf-catalogo-tools" role="search" aria-label="Buscar y filtrar productos">
+        <input type="search" id="sf-buscar-producto" placeholder="Buscar en esta página…" aria-label="Buscar productos por nombre en esta página">
+        <select id="sf-filtro-categoria" aria-label="Filtrar por categoría">
+            <option value="">Todas las categorías</option>
+            {% for value, label in form.categoria.field.choices %}
+                {% if value %}<option value="{{ value }}">{{ label }}</option>{% endif %}
+            {% endfor %}
+        </select>
+        <select id="sf-filtro-estado" aria-label="Filtrar por disponibilidad">
+            <option value="">Todos los estados</option>
+            <option value="activo">Disponibles</option>
+            <option value="inactivo">No disponibles</option>
+        </select>
+    </div>
+    <p class="sf-catalogo-resumen" id="sf-catalogo-resumen" aria-live="polite"></p>
+    <div class="sf-catalogo-grid" id="sf-catalogo-grid" aria-live="polite" aria-busy="true">
+        <div class="sf-catalogo-loading">Cargando productos…</div>
+    </div>
+
+    <div class="sf-pagination">
+        <button type="button" id="sf-pagina-anterior">← Anterior</button>
+        <span id="sf-pagina-indicador">Página 1</span>
+        <button type="button" id="sf-pagina-siguiente">Siguiente →</button>
+    </div>
+</div>
+
+<div id="sf-modal-producto" class="sf-modal-overlay" style="display:none;">
+    <div class="sf-modal sf-modal--producto">
+        <button type="button" class="sf-modal__close" id="sf-modal-producto-cerrar" aria-label="Cerrar">&times;</button>
+        <h2 id="sf-modal-producto-titulo">Nuevo producto</h2>
+        <p class="sf-modal__subtitle">Administra la información y disponibilidad del producto en tu catálogo.</p>
+
+        <div id="sf-modal-producto-error" class="sf-alert sf-alert--error" style="display:none;"></div>
+
+        <form id="sf-form-producto" novalidate>
+            {% csrf_token %}
+            <div class="sf-producto-form-layout">
+                <div class="sf-producto-form-fields">
+                    <div class="sf-form-group">
+                        <label for="sf-campo-nombre">Nombre del producto <span class="sf-required">*</span></label>
+                        <input type="text" id="sf-campo-nombre" placeholder="Ej. Torta de chocolate 1kg">
+                    </div>
+
+                    <div class="sf-form-group">
+                        <label for="sf-campo-categoria">Categoría <span class="sf-required">*</span></label>
+                        <select id="sf-campo-categoria">
+                            {% for value, label in form.categoria.field.choices %}
+                                <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="sf-form-group">
+                        <label for="sf-campo-precio-base">Precio base (S/) <span class="sf-required">*</span></label>
+                        <input type="number" step="0.01" id="sf-campo-precio-base" placeholder="Ej. 180.00">
+                    </div>
+
+                    <div class="sf-form-group sf-checkbox-row">
+                        <input type="checkbox" id="sf-campo-activo" checked>
+                        <label for="sf-campo-activo" style="margin:0;">Disponible en el catálogo</label>
+                    </div>
+                </div>
+
+                <div class="sf-form-group sf-producto-imagen-group">
+                    <p class="sf-producto-imagen__titulo" id="sf-producto-imagen-titulo">Foto del producto</p>
+                    <div class="sf-producto-imagen" aria-labelledby="sf-producto-imagen-titulo" aria-describedby="sf-producto-imagen-ayuda">
+                        <div class="sf-producto-imagen__preview" id="sf-producto-imagen-preview">
+                            <span class="sf-producto-imagen__vacia" id="sf-producto-imagen-vacia">La foto de tu producto aparecerá aquí.</span>
+                            <img id="sf-producto-imagen-img" alt="Vista previa de la foto del producto" style="display:none;">
+                        </div>
+                        <div>
+                            <span class="sf-producto-imagen__ayuda" id="sf-producto-imagen-ayuda">JPG, PNG o WebP · máximo 5 MB</span>
+                            <label class="sf-producto-imagen__archivo-label">
+                                <input type="file" id="sf-campo-imagen" accept="image/jpeg,image/png,image/webp" class="sf-producto-imagen__archivo">
+                                <span class="sf-btn--sec">Elegir foto</span>
+                            </label>
+                        </div>
+                        <button type="button" class="sf-link-btn" id="sf-quitar-imagen" style="display:none;">Quitar foto</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sf-producto-form-footer">
+                <button type="submit" class="sf-btn" id="sf-btn-guardar-producto">Guardar cambios</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    var CATEGORIA_LABELS = {};
+    {% for value, label in form.categoria.field.choices %}
+        {% if value %}CATEGORIA_LABELS["{{ value }}"] = "{{ label|escapejs }}";{% endif %}
+    {% endfor %}
+
+    var listarUrl = "{% url 'catalogo_productos_json' %}";
+    var crearUrl = "{% url 'catalogo_producto_crear' %}";
+    var editarUrlBase = "{% url 'catalogo_producto_editar' producto_id=999999 %}".replace("999999", "__ID__");
+
+    var catalogoGrid = document.getElementById("sf-catalogo-grid");
+    var catalogoResumen = document.getElementById("sf-catalogo-resumen");
+    var buscarProducto = document.getElementById("sf-buscar-producto");
+    var filtroCategoria = document.getElementById("sf-filtro-categoria");
+    var filtroEstado = document.getElementById("sf-filtro-estado");
+    var errorGeneral = document.getElementById("sf-catalogo-error");
+    var errorGeneralTexto = document.getElementById("sf-catalogo-error-text");
+    var btnReintentar = document.getElementById("sf-catalogo-reintentar");
+    var indicadorPagina = document.getElementById("sf-pagina-indicador");
+    var btnAnterior = document.getElementById("sf-pagina-anterior");
+    var btnSiguiente = document.getElementById("sf-pagina-siguiente");
+
+    var modal = document.getElementById("sf-modal-producto");
+    var modalTitulo = document.getElementById("sf-modal-producto-titulo");
+    var modalError = document.getElementById("sf-modal-producto-error");
+    var form = document.getElementById("sf-form-producto");
+    var campoNombre = document.getElementById("sf-campo-nombre");
+    var campoCategoria = document.getElementById("sf-campo-categoria");
+    var campoPrecioBase = document.getElementById("sf-campo-precio-base");
+    var campoActivo = document.getElementById("sf-campo-activo");
+    var campoImagen = document.getElementById("sf-campo-imagen");
+    var imagenPreview = document.getElementById("sf-producto-imagen-img");
+    var imagenVacia = document.getElementById("sf-producto-imagen-vacia");
+    var imagenAyuda = document.getElementById("sf-producto-imagen-ayuda");
+    var btnQuitarImagen = document.getElementById("sf-quitar-imagen");
+    var btnGuardar = document.getElementById("sf-btn-guardar-producto");
+
+    var paginaActual = 0;
+    var totalPaginas = 1;
+    var productosActuales = [];
+    var productoEditandoId = null;
+    var quitarImagenActual = false;
+    var imagenUrlActual = null;
+    var urlVistaPrevia = null;
+
+    function obtenerCsrfToken() {
+        var match = document.cookie.match(/(^|;\s*)csrftoken=([^;]*)/);
+        return match ? decodeURIComponent(match[2]) : "";
+    }
+
+    function fetchConTiempo(url, opciones, mensajeTiempo) {
+        var controlador = new AbortController();
+        var temporizador = window.setTimeout(function () {
+            controlador.abort();
+        }, 30000);
+
+        opciones = opciones || {};
+        opciones.signal = controlador.signal;
+
+        return fetch(url, opciones)
+            .catch(function (error) {
+                if (error.name === "AbortError") {
+                    throw new Error(mensajeTiempo);
+                }
+                throw error;
+            })
+            .finally(function () {
+                window.clearTimeout(temporizador);
+            });
+    }
+
+    function cargarPagina(pagina) {
+        errorGeneral.style.display = "none";
+        btnReintentar.style.display = "none";
+        catalogoGrid.setAttribute("aria-busy", "true");
+        catalogoGrid.innerHTML = '<div class="sf-catalogo-loading">Cargando productos…</div>';
+        catalogoResumen.textContent = "";
+
+        fetchConTiempo(listarUrl + "?page=" + pagina, {
+            cache: "no-store",
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+        }, "El servicio tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.")
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    return { status: response.status, data: data };
+                });
+            })
+            .then(function (resultado) {
+                if (resultado.status !== 200) {
+                    throw new Error(resultado.data.error || "No se pudo cargar el catálogo.");
+                }
+
+                paginaActual = resultado.data.number || 0;
+                totalPaginas = resultado.data.totalPages || 1;
+                productosActuales = resultado.data.content || [];
+                renderTarjetas();
+                indicadorPagina.textContent = "Página " + (paginaActual + 1) + " de " + totalPaginas;
+                btnAnterior.disabled = paginaActual <= 0;
+                btnSiguiente.disabled = paginaActual + 1 >= totalPaginas;
+            })
+            .catch(function (err) {
+                catalogoGrid.setAttribute("aria-busy", "false");
+                catalogoGrid.innerHTML = "";
+                mostrarEstadoVacio("No pudimos mostrar el catálogo", "Revisa tu conexión e inténtalo de nuevo.", "warning");
+                errorGeneralTexto.textContent = err.message || "No se pudo cargar el catálogo. Inténtalo de nuevo.";
+                errorGeneral.style.display = "block";
+                btnReintentar.style.display = "inline-block";
+            });
+    }
+
+    function mostrarEstadoVacio(titulo, mensaje, icono) {
+        var vacio = document.createElement("div");
+        vacio.className = "sf-catalogo-empty";
+        var simbolo = document.createElement("span");
+        simbolo.className = "material-symbols-rounded sf-catalogo-empty__icon";
+        simbolo.setAttribute("aria-hidden", "true");
+        simbolo.textContent = icono;
+        var encabezado = document.createElement("h2");
+        encabezado.textContent = titulo;
+        var detalle = document.createElement("p");
+        detalle.textContent = mensaje;
+        vacio.appendChild(simbolo);
+        vacio.appendChild(encabezado);
+        vacio.appendChild(detalle);
+        catalogoGrid.appendChild(vacio);
+    }
+
+    function mostrarImagenProductoVacia(areaImagen, mensaje) {
+        while (areaImagen.firstChild) {
+            areaImagen.removeChild(areaImagen.firstChild);
+        }
+        areaImagen.classList.add("sf-product-card__image--vacia");
+        areaImagen.setAttribute("role", "img");
+        areaImagen.setAttribute("aria-label", mensaje);
+        var simbolo = document.createElement("span");
+        simbolo.className = "material-symbols-rounded";
+        simbolo.setAttribute("aria-hidden", "true");
+        simbolo.textContent = "cake";
+        var texto = document.createElement("span");
+        texto.className = "sf-product-card__image-mensaje";
+        texto.textContent = mensaje;
+        areaImagen.appendChild(simbolo);
+        areaImagen.appendChild(texto);
+    }
+
+    function renderTarjetas() {
+        var busqueda = buscarProducto.value.trim().toLocaleLowerCase();
+        var categoria = filtroCategoria.value;
+        var estado = filtroEstado.value;
+        var productos = productosActuales.filter(function (producto) {
+            var coincideNombre = (producto.nombre || "").toLocaleLowerCase().indexOf(busqueda) !== -1;
+            var coincideCategoria = !categoria || producto.categoria === categoria;
+            var coincideEstado = !estado || (producto.activo ? "activo" : "inactivo") === estado;
+            return coincideNombre && coincideCategoria && coincideEstado;
+        });
+
+        catalogoGrid.setAttribute("aria-busy", "false");
+        catalogoGrid.innerHTML = "";
+        catalogoResumen.textContent = "Mostrando " + productos.length + " de " + productosActuales.length
+            + " productos en esta página.";
+
+        if (!productosActuales.length) {
+            mostrarEstadoVacio("Tu catálogo está listo para empezar", "Agrega tu primer producto para mostrarlo aquí.", "cake");
+            catalogoResumen.textContent = "";
+            return;
+        }
+        if (!productos.length) {
+            mostrarEstadoVacio("No encontramos coincidencias", "Prueba con otro nombre o cambia los filtros.", "search");
+            return;
+        }
+
+        productos.forEach(function (producto) {
+            var categoriaLabel = CATEGORIA_LABELS[producto.categoria] || producto.categoria || "—";
+            var precio = Number(producto.precioBase || 0).toFixed(2);
+            var productoActivo = producto.activo !== false;
+            var badgeClase = productoActivo ? "sf-badge--activo" : "sf-badge--inactivo";
+            var badgeTexto = productoActivo ? "Disponible" : "Inactivo";
+            var tarjeta = document.createElement("article");
+            tarjeta.className = "sf-product-card";
+            var areaImagen = document.createElement("div");
+            areaImagen.className = "sf-product-card__image";
+            if (producto.imagenUrl) {
+                var foto = document.createElement("img");
+                foto.alt = "Foto de " + (producto.nombre || "producto");
+                foto.loading = "lazy";
+                foto.onerror = function () {
+                    mostrarImagenProductoVacia(areaImagen, "Foto no disponible");
+                };
+                foto.src = producto.imagenUrl;
+                areaImagen.appendChild(foto);
+            } else {
+                mostrarImagenProductoVacia(areaImagen, "Sin foto registrada");
+            }
+
+            var contenido = document.createElement("div");
+            contenido.className = "sf-product-card__content";
+            var encabezado = document.createElement("div");
+            encabezado.className = "sf-product-card__topline";
+            var nombre = document.createElement("h2");
+            nombre.className = "sf-product-card__name";
+            nombre.textContent = producto.nombre || "Producto sin nombre";
+            var badge = document.createElement("span");
+            badge.className = "sf-badge " + badgeClase;
+            badge.textContent = badgeTexto;
+            encabezado.appendChild(nombre);
+            encabezado.appendChild(badge);
+
+            var categoriaTexto = document.createElement("p");
+            categoriaTexto.className = "sf-product-card__category";
+            categoriaTexto.textContent = categoriaLabel;
+            var precioTexto = document.createElement("strong");
+            precioTexto.className = "sf-product-card__price";
+            precioTexto.textContent = "S/ " + precio;
+            var editar = document.createElement("button");
+            editar.type = "button";
+            editar.className = "sf-link-btn sf-link-btn--editar";
+            editar.textContent = "Editar producto";
+            editar.addEventListener("click", function () {
+                abrirModalEdicion(producto);
+            });
+
+            contenido.appendChild(encabezado);
+            contenido.appendChild(categoriaTexto);
+            contenido.appendChild(precioTexto);
+            contenido.appendChild(editar);
+            tarjeta.appendChild(areaImagen);
+            tarjeta.appendChild(contenido);
+            catalogoGrid.appendChild(tarjeta);
+        });
+    }
+
+    function abrirModalRegistro() {
+        productoEditandoId = null;
+        modalTitulo.textContent = "Nuevo producto";
+        modalError.style.display = "none";
+        form.reset();
+        campoNombre.value = "";
+        campoCategoria.value = "";
+        campoPrecioBase.value = "";
+        campoActivo.checked = true;
+        quitarImagenActual = false;
+        imagenUrlActual = null;
+        actualizarVistaPrevia(null, "La foto de tu producto aparecerá aquí.");
+        modal.style.display = "flex";
+    }
+
+    function abrirModalEdicion(producto) {
+        productoEditandoId = producto.idProducto;
+        modalTitulo.textContent = "Editar producto";
+        modalError.style.display = "none";
+        form.reset();
+        campoNombre.value = producto.nombre || "";
+        campoCategoria.value = producto.categoria || "";
+        campoPrecioBase.value = producto.precioBase || "";
+        campoActivo.checked = producto.activo !== false;
+        quitarImagenActual = false;
+        imagenUrlActual = producto.imagenUrl || null;
+        actualizarVistaPrevia(producto.imagenUrl || null, producto.imagenUrl
+            ? "Elige otra foto para reemplazar la actual."
+            : "Este producto todavía no tiene foto.");
+        modal.style.display = "flex";
+    }
+
+    function actualizarVistaPrevia(src, ayuda) {
+        if (urlVistaPrevia && urlVistaPrevia.indexOf("blob:") === 0) {
+            URL.revokeObjectURL(urlVistaPrevia);
+        }
+        urlVistaPrevia = src;
+        imagenPreview.onload = null;
+        imagenPreview.onerror = null;
+        imagenPreview.style.display = src ? "block" : "none";
+        imagenVacia.style.display = src ? "none" : "block";
+        imagenAyuda.textContent = ayuda;
+        btnQuitarImagen.style.display = src ? "inline-block" : "none";
+        btnQuitarImagen.textContent = "Quitar foto";
+        if (src) {
+            imagenPreview.onload = function () {
+                imagenVacia.style.display = "none";
+            };
+            imagenPreview.onerror = function () {
+                imagenPreview.style.display = "none";
+                imagenVacia.style.display = "block";
+                imagenVacia.textContent = "No se pudo cargar la foto.";
+            };
+            imagenPreview.src = src;
+        } else {
+            imagenPreview.removeAttribute("src");
+            imagenVacia.textContent = ayuda;
+        }
+    }
+
+    campoImagen.addEventListener("change", function () {
+        quitarImagenActual = false;
+        btnQuitarImagen.textContent = "Quitar foto";
+        if (campoImagen.files.length) {
+            actualizarVistaPrevia(URL.createObjectURL(campoImagen.files[0]), campoImagen.files[0].name);
+        }
+    });
+
+    btnQuitarImagen.addEventListener("click", function () {
+        if (campoImagen.files.length) {
+            campoImagen.value = "";
+            quitarImagenActual = false;
+            actualizarVistaPrevia(imagenUrlActual, imagenUrlActual
+                ? "La foto actual se conservará al guardar."
+                : "La foto seleccionada se quitó.");
+            return;
+        }
+        if (quitarImagenActual) {
+            quitarImagenActual = false;
+            actualizarVistaPrevia(imagenUrlActual, "La foto actual se conservará al guardar.");
+            return;
+        }
+        quitarImagenActual = !!imagenUrlActual;
+        if (quitarImagenActual) {
+            actualizarVistaPrevia(null, "La foto se eliminará al guardar los cambios.");
+            btnQuitarImagen.style.display = "inline-block";
+            btnQuitarImagen.textContent = "Deshacer";
+        }
+    });
+
+    imagenPreview.addEventListener("error", function () {
+        if (imagenPreview.style.display !== "none") {
+            imagenPreview.style.display = "none";
+            imagenVacia.style.display = "block";
+            imagenVacia.textContent = "No se pudo cargar la foto.";
+        }
+    });
+
+    function cerrarModal() {
+        modal.style.display = "none";
+        campoImagen.value = "";
+        if (urlVistaPrevia && urlVistaPrevia.indexOf("blob:") === 0) {
+            URL.revokeObjectURL(urlVistaPrevia);
+        }
+        urlVistaPrevia = null;
+    }
+
+    document.getElementById("sf-btn-nuevo-producto").addEventListener("click", abrirModalRegistro);
+    document.getElementById("sf-modal-producto-cerrar").addEventListener("click", cerrarModal);
+    modal.addEventListener("click", function (evt) {
+        if (evt.target === modal) {
+            cerrarModal();
+        }
+    });
+
+    btnAnterior.addEventListener("click", function () {
+        if (paginaActual > 0) {
+            cargarPagina(paginaActual - 1);
+        }
+    });
+
+    btnReintentar.addEventListener("click", function () {
+        cargarPagina(paginaActual);
+    });
+
+    btnSiguiente.addEventListener("click", function () {
+        if (paginaActual + 1 < totalPaginas) {
+            cargarPagina(paginaActual + 1);
+        }
+    });
+    [buscarProducto, filtroCategoria, filtroEstado].forEach(function (control) {
+        control.addEventListener("input", renderTarjetas);
+        control.addEventListener("change", renderTarjetas);
+    });
+
+    form.addEventListener("submit", function (evt) {
+        evt.preventDefault();
+        modalError.style.display = "none";
+
+        var fotoSeleccionada = campoImagen.files[0];
+        if (fotoSeleccionada && fotoSeleccionada.size > 5 * 1024 * 1024) {
+            modalError.textContent = "La foto debe pesar menos de 5 MB.";
+            modalError.style.display = "block";
+            return;
+        }
+        if (fotoSeleccionada && ["image/jpeg", "image/png", "image/webp"].indexOf(fotoSeleccionada.type) === -1) {
+            modalError.textContent = "Usa una foto JPG, PNG o WebP.";
+            modalError.style.display = "block";
+            return;
+        }
+
+        btnGuardar.disabled = true;
+        btnGuardar.textContent = "Guardando...";
+
+        var url = productoEditandoId
+            ? editarUrlBase.replace("__ID__", encodeURIComponent(productoEditandoId))
+            : crearUrl;
+
+        fetchConTiempo(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": obtenerCsrfToken(),
+                "X-Requested-With": "XMLHttpRequest",
+            },
+            body: JSON.stringify({
+                nombre: campoNombre.value,
+                categoria: campoCategoria.value,
+                precio_base: campoPrecioBase.value,
+                activo: campoActivo.checked,
+            }),
+        }, "El servicio tardó demasiado en guardar el producto. Comprueba si se guardó antes de volver a intentarlo.")
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    return { status: response.status, data: data };
+                });
+            })
+            .then(function (resultado) {
+                btnGuardar.disabled = false;
+                btnGuardar.textContent = "Guardar cambios";
+
+                if (resultado.status === 200 || resultado.status === 201) {
+                    var productoRespuesta = resultado.data.producto || resultado.data;
+                    var productoGuardadoId = productoRespuesta.idProducto
+                        || productoRespuesta.id
+                        || productoEditandoId;
+                    if (!fotoSeleccionada && !quitarImagenActual) {
+                        cerrarModal();
+                        cargarPagina(paginaActual);
+                        return;
+                    }
+
+                    if (!productoGuardadoId) {
+                        modalError.textContent = "El producto se guardó, pero el servicio no devolvió su identificador para guardar la foto.";
+                        modalError.style.display = "block";
+                        return;
+                    }
+                    productoEditandoId = productoGuardadoId;
+                    modalTitulo.textContent = "Editar producto";
+
+                    var datosImagen = new FormData();
+                    if (fotoSeleccionada) {
+                        datosImagen.append("imagen", fotoSeleccionada);
+                    } else {
+                        datosImagen.append("eliminar", "true");
+                    }
+                    var urlImagenBase = "{% url 'catalogo_producto_imagen' producto_id='999999' %}"
+                        .replace("999999", encodeURIComponent(productoGuardadoId));
+                    fetchConTiempo(urlImagenBase, {
+                        method: "POST",
+                        headers: {
+                            "X-CSRFToken": obtenerCsrfToken(),
+                            "X-Requested-With": "XMLHttpRequest",
+                        },
+                        body: datosImagen,
+                    }, "El servicio tardó demasiado en guardar la foto. El producto puede haberse guardado; verifica antes de volver a intentarlo.")
+                        .then(function (response) {
+                            return response.json().then(function (data) {
+                                return { status: response.status, data: data };
+                            });
+                        })
+                        .then(function (resultadoImagen) {
+                            if (resultadoImagen.status !== 200) {
+                                productoEditandoId = productoGuardadoId;
+                                modalTitulo.textContent = "Editar producto";
+                                throw new Error(resultadoImagen.data.error || "No se pudo guardar la foto.");
+                            }
+                            cerrarModal();
+                            cargarPagina(paginaActual);
+                        })
+                        .catch(function (errorImagen) {
+                            btnGuardar.disabled = false;
+                            btnGuardar.textContent = "Guardar cambios";
+                            modalError.textContent = "El producto se guardó, pero no se pudo guardar la foto: "
+                                + (errorImagen.message || "intenta nuevamente.");
+                            modalError.style.display = "block";
+                        });
+                    return;
+                }
+
+                var mensaje = resultado.data.error || "Revisa los datos del producto.";
+                if (resultado.data.errores) {
+                    mensaje += " " + Object.values(resultado.data.errores).join(" ");
+                }
+                modalError.textContent = mensaje;
+                modalError.style.display = "block";
+            })
+            .catch(function (error) {
+                btnGuardar.disabled = false;
+                btnGuardar.textContent = "Guardar cambios";
+                modalError.textContent = error.message || "No se pudo conectar con el servicio.";
+                modalError.style.display = "block";
+            });
+    });
+
+    cargarPagina(0);
+</script>
+{% endblock %}
